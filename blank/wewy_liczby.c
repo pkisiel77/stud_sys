@@ -246,7 +246,7 @@ int okno_double(signed char wpis, int y, int x0, int size,
             if (zakres[0] == EOS)
                 snprintf(&text[i], 80 - i, L_WEWY_OUT_OF_RANGE);
             else
-                snprintf(&text[i], 80 - i, zakres, " poza ", w_min, w_max, " <ENT> ");
+                snprintf(&text[i], 80 - i, zakres, L_WEWY_OUT_OF, w_min, w_max, " <ENT> ");
             i = strlen(text) + 1;
             if (x0 + i > X_maxBlank)
             {
@@ -493,7 +493,7 @@ int wpis_tabl_int(signed char wpis, int y, int x0, char* monit_pocz,
                 }
                 if (err > 0)
                 {
-                    term_printf(y, xmax + 1, attrtx, "%d. Brak danych !! ", wartn);
+                    term_printf(y, xmax + 1, attrtx, L_WEWY_NO_DATA_NUM, wartn);
                     x_k_help = m_wherex();
                 }
                 else
@@ -603,7 +603,7 @@ int wpis_tabl_int(signed char wpis, int y, int x0, char* monit_pocz,
                 }
                 if (err > 0)
                 {
-                    term_printf(y, xmax + 1, attrtx, "%d. Brak danych !! ", wartn);
+                    term_printf(y, xmax + 1, attrtx, L_WEWY_NO_DATA_NUM, wartn);
                     x_k_help = m_wherex();
                 }
                 else
@@ -698,7 +698,7 @@ int wpis_tabl_int(signed char wpis, int y, int x0, char* monit_pocz,
                     }
                     if (err > 0)
                     {
-                        term_printf(y, xmax + 1, attrtx, "%d. Brak danych !! ", wartn);
+                        term_printf(y, xmax + 1, attrtx, L_WEWY_NO_DATA_NUM, wartn);
                         x_k_help = m_wherex();
                     }
                     else
@@ -878,7 +878,7 @@ int disp_dana(signed char wp, int y0, int x,
         ret = wpis_koment(y, x, attrtx, ok->format);
         break;
     default:
-        komunikat_ent(MY_MAX - 1, X_L0,ATTR_A, " Bledny typ okna danej: ok=%d form=%c%c%c%c.... wp=%d y=%d typ= (%c) <Ent>",
+        komunikat_ent(MY_MAX - 1, X_L0,ATTR_A, L_WEWY_BAD_WINDOW_TYPE,
                       ok, ok->format[1], ok->format[2], ok->format[3],
                       ok->format[4], wp, y, ok->typ);
         ret = -1;
@@ -1134,7 +1134,7 @@ int wpis_tabl_float(signed char wpis, int y, int x0,
             if (typ == EOS) continue;
             if (typ != 'f')
             {
-                komunikat_ent(MY_MAX, 1,ATTR_A, " Bledny format %s w okno_float_wzgl(). <Ent> ",
+                komunikat_ent(MY_MAX, 1,ATTR_A, L_WEWY_BAD_FMT_FLOAT,
                               format_ogr);
                 dlh_ogr = 0;
                 break;

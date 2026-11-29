@@ -314,7 +314,7 @@ char* wpisz_format(char* format, char* monit)
     buf = (char*)Malloc(len);
     if (buf == NULL)
     {
-        komunikat_ent(5, 1, ATTR_A, " Brak pamieci dla formatu danej %d: <Ent>", nr_danej);
+        komunikat_ent(5, 1, ATTR_A, L_WEWY_NO_MEM_ITEM_FMT, nr_danej);
         nr_danej--;
         return NULL;
     }
@@ -592,7 +592,7 @@ int okno_help(int Yp, int Xp, int Xm, unsigned int attr, unsigned int attr_o,
     buf = Malloc(l_linii * sizeof(char**));
     if (buf == NULL)
     {
-        komun_text(MY_MAX, X_L0, " Brak pamieci dla okno_help(). <Ent>", 0,ATTR_A);
+        komun_text(MY_MAX, X_L0, L_WEWY_NO_MEM_HELP, 0,ATTR_A);
         czekaj_na_klawisz();
         return -1;
     }
@@ -606,7 +606,7 @@ int okno_help(int Yp, int Xp, int Xm, unsigned int attr, unsigned int attr_o,
         buf[n] = (char*)Malloc(tx_size * k + 1);
         if (buf[n] == NULL)
         {
-            komun_text(MY_MAX, 1, " Brak pamieci dla menu. <Ent>", 0,ATTR_A);
+            komun_text(MY_MAX, 1, L_WEWY_NO_MEM_MENU, 0,ATTR_A);
             for (k = 0; k < n; k++)
             {
                 Free(buf[k]);
@@ -1335,7 +1335,7 @@ int disp_help(int y, int x, unsigned int attrtx, unsigned int attr,
             /* fprintf(mystderr,"\naform=%s k=%d zn=%c",form,k,*zn); */
             if (*zn == EOS)
             {
-                komunikat_ent(MY_MAX, X_L0,ATTR_A, " Blad formatu %s w grupie (zn=%c). <Ent>", form, *zn);
+                komunikat_ent(MY_MAX, X_L0,ATTR_A, L_WEWY_GRP_FMT_ERR_ZN, form, *zn);
                 break;
             }
             if (k == 4)
@@ -1347,7 +1347,7 @@ int disp_help(int y, int x, unsigned int attrtx, unsigned int attr,
                     /* fprintf(mystderr,"\n form=zn%d=%c %s (nrz=%d, help=%d)",k,*zn,form, nrz,help[nrz]); */
                     if (nrz >= LHELP || help[nrz] == NULL)
                     {
-                        komunikat_ent(MY_MAX, X_L0,ATTR_A, " Brak liczby danych dla spec. %s w grupie - zn=%c k=%d. <Ent>",
+                        komunikat_ent(MY_MAX, X_L0,ATTR_A, L_WEWY_GRP_NO_COUNT_ZN_K2,
                                       form, *zn, k);
                         *zn = EOS;
                         break;
@@ -1361,7 +1361,7 @@ int disp_help(int y, int x, unsigned int attrtx, unsigned int attr,
                 }
                 else
                 {
-                    komunikat_ent(5, 1,ATTR_A, " Brak liczby danych dla spec. %s w grupie. <Ent>", form);
+                    komunikat_ent(5, 1,ATTR_A, L_WEWY_GRP_NO_COUNT, form);
                     /* fprintf(mystderr,"\n zly form=%s",form); */
                     break;
                 }
@@ -1419,17 +1419,17 @@ int disp_help(int y, int x, unsigned int attrtx, unsigned int attr,
                 }
                 if (*zn == EOS)
                 {
-                    komunikat_ent(5, 1,ATTR_A, " Blad formatu %s w grupie. <Ent>", form);
+                    komunikat_ent(5, 1,ATTR_A, L_WEWY_GRP_FMT_ERR, form);
                     break;
                 }
                 if (k == 4)
                 {
-                    komunikat_ent(5, 1,ATTR_A, " Brak liczby stringow w menu dla spec. %s w grupie. <Ent>", form);
+                    komunikat_ent(5, 1,ATTR_A, L_WEWY_GRP_NO_MENU_COUNT, form);
                     break;
                 }
                 if (typ != 's' && typ != 'S')
                 {
-                    komunikat_ent(5, 1,ATTR_A, " Blad formatu %s w grupie. <Ent>", form);
+                    komunikat_ent(5, 1,ATTR_A, L_WEWY_GRP_FMT_ERR, form);
                     break;
                 }
                 typ = 'S';
@@ -1441,7 +1441,7 @@ int disp_help(int y, int x, unsigned int attrtx, unsigned int attr,
                 nrzm++;
                 if (nrzm == LHELP)
                 {
-                    komunikat_ent(5, 1,ATTR_A, " Za duzo danych w grupie. <Ent>");
+                    komunikat_ent(5, 1,ATTR_A, L_WEWY_GRP_TOO_MANY);
                     break;
                 }
                 if (Skok <= 0)
@@ -1622,7 +1622,7 @@ int disp_help(int y, int x, unsigned int attrtx, unsigned int attr,
             }
             break;
         default:
-            komunikat_ent(5, 1,ATTR_A, " Blad formatu %s w disp_help(). <Ent>", format);
+            komunikat_ent(5, 1,ATTR_A, L_WEWY_FMT_ERR_HELP, format);
             break;
         }
         i = strlen(text);
@@ -1722,7 +1722,7 @@ WPIS:
                     else
                     {
                         if (ll == 0)
-                            snprintf(&text[i], 80 - i, zakres, " poza ", wmin, wmax, " <ENT> ");
+                            snprintf(&text[i], 80 - i, zakres, L_WEWY_OUT_OF, wmin, wmax, " <ENT> ");
                         if (ll == 1)
                             snprintf(&text[i], 80 - i, L_WEWY_OUT_OF_FMT, zakr_abs);
                     }

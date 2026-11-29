@@ -242,7 +242,7 @@ static int ZapiszDoLog(char* sciezka, char* tryb)
 {
     FILE* fp;
     fp = fopen(sciezka, "a");
-    if (fp == NULL) { fprintf(stderr, "Blad otwarcia LOG: %s\n", sciezka); return 0; }
+    if (fp == NULL) { fprintf(stderr, L_CORE_ERR_LOG_OPEN, sciezka); return 0; }
     else
     {
         // zapis data i time otwarcia systemu
