@@ -6,77 +6,14 @@
 
 /* ===================== Tu zaczyna sie plik wewy4.c ============= */
 
-/*   ================================================================ */
-int rap_blank(char* tytul, signed char* kod_raportu, int* nr_rekordu)
+/* Rozmieszczenie i pierwsze wyswietlenie l_danych danych blankietu
+   (attr_d - atrybut danych). Zwraca liczbe rozmieszczonych danych albo -1
+   po bledzie disp_dana(). */
+static int rozmiesc_dane(int l_danych, unsigned int attr_d)
 {
-    int no, y, x, yp, xp, ret, wp, l_oblig = 0, dana = 0, znak, d0, y_shift;
-    struct okno* ok;
-    signed char nr_raportu;
-    int rozmiar_ob, l_danych, ypocz;
-    char x_tyt = 0, y_tyt, *d_oryg = NULL, *d_rek = NULL, *zmiany;
-    static int wpisano = 0;
-    unsigned int attr, tlo, attr_ok, attr_wp;
-    unsigned int text_a, attr_h, attr_d;
-    if (nr_blank < 0 || BL[nr_blank] == NULL || Ok == NULL)
-    {
-        komunikat_ent(MY_MAX, X_L0,ATTR_A, L_WEWY_BL_NOT_OPEN, nr_blank);
-        return -1;
-    }
-    liczba_danych = BL[nr_blank]->liczba_danych;
-    l_danych = liczba_danych;
-    if (l_danych == 0)
-    {
-        komunikat_ent(5, 1,ATTR_A, L_WEWY_BL_NO_DATA, nr_blank);
-        return -1 /*zamknij_blankiet()*/;
-    }
-    /*  nr_danej=0; */
-    ABORT = 0;
-    BLAD = 0;
-    Kolory(Akt_Kolor, &text_a, &tlo, &attr_d, &attr_ok, &attr_wp, &attr_inf, &attr_h);
-    y_tyt = Y_0 - 1;
-    if (BL[nr_blank]->ramka == 1)
-    {
-        Okno(Y_0 - 1, X_0 - 1, Y_maxBlank + 1, X_maxBlank + 1, text_a | tlo);
-        maluj_ramke(Y_0 - 1, X_0 - 1, Y_maxBlank + 1, X_maxBlank + 1, text_a | tlo);
-        y_tyt = Y_0 - 1;
-    }
-    else { if (tytul != NULL && strlen(tytul) > 0 && y_tyt == Y_0) Y_0++; }
-    if (tytul != NULL) x_tyt = X_0 + (X_maxBlank - X_0 - strlen(tytul) - 2) / 2;
-    term_flush();
-    tlo = tlo & (~TERM_FLUSH);
-    attr_ok = attr_ok & (~TERM_FLUSH);
-    attr_wp = attr_wp & (~TERM_FLUSH);
-    attr_d = attr_d & (~TERM_FLUSH);
-    attr_inf = attr_inf & (~TERM_FLUSH);
-    text_a = text_a & (~TERM_FLUSH);
-    attr_o[0] = attr_ok;
-    attr_o[1] = attr_o[0];
-    attr_dat[0] = attr_d;
-    attr_dat[1] = attr_dat[0];
-    attr_dat[2] = attr_dat[0];
-    attr_o[2] = attr_wp; /*attr_d|TERM_MAGENTA_BG; */
-    attr_dat[2] = attr_o[2];
-    attrtx[0] = text_a | tlo;
-    attrtx[1] = text_a | tlo | INVERSE;
-    attrtx[2] = attrtx[1];
-    /* ------------------------------------------------------------------ */
-    if (BL[nr_blank]->rek_danych_blank >= 0)
-        term_printf(y_tyt, x_tyt, attr_o[1], "%s %d ", tytul, BL[nr_blank]->rek_danych_blank);
-    else term_printf(y_tyt, x_tyt, attrtx[1], "%s", tytul);
-    Okno(Y_0, X_0, Y_maxBlank, X_maxBlank, text_a | tlo);
-    clr_Okno();
-    /* -------------------------------------------------------------------
-         wp=0 - prezentacja danych poczatkowych
-                        (text czarny, ?? na koncu i zielone okno)
-         wp=1 - wpis wartosci w oknie (tekst INVERSE i okno MAGENTA, ?? na koncu)
-         wp=2 - prezentacja danej po wpisie (text czarny, okno zielone, bez ?? )
-         ------------------------------------------------------------------- */
-    /*  wpisano=0; */
-    ypocz = m_wherey();
-    wp = 0;
-    ok = Ok;
-    ret = 0;
-    l_oblig = 0; /* wyswietlenie calego blankietu */
+    int no, y, x, yp, xp, ret, wp, y_shift;
+    unsigned int attr;
+    struct okno* ok = Ok;
     ret = X_0; /* -1;bylo do grudn.97 */
     m_gotoxy(X_0, Y_0);
     y_shift = 0;
@@ -159,7 +96,6 @@ int rap_blank(char* tytul, signed char* kod_raportu, int* nr_rekordu)
         while (ret <= 0);
         setcursor(cursor); //term_cur(y_cursor, x_cursor);
         if (l_danych == no) break;
-        if (ok->obowiazk == 1 && ok->ochrona <= Uprawn) l_oblig++;
         ok->yo = y - Y_0;
         ok->xo = x - X_0;
         ok->xmax = ret;
@@ -172,6 +108,170 @@ int rap_blank(char* tytul, signed char* kod_raportu, int* nr_rekordu)
         }
         /*fprintf(mystderr, " no=%d y=%d form=%s;",no,ok->yo,ok->format); */
     }
+    return l_danych;
+}
+
+/* Okno po zmianach w rekordzie: <F2> - zapis, <q> - wyjscie bez zapisu,
+   <Esc> - wyjscie z anulowaniem zmian (po potwierdzeniu <t/n>), <Tab> -
+   powrot do edycji (wynik 0). Wynik 1: rap_blank() zwraca *wynik. */
+static int pytaj_o_zapis(int* wpisano, int l_oblig, char* d_rek, char* d_oryg,
+                         int rozmiar_ob, char* zmiany, int ypocz,
+                         unsigned int attr_h, int* wynik)
+{
+    int znak, ret;
+    /* ----------------- cos zostalo wpisane ---------------------------- */
+    term_type(MY_MAX, X_L0,
+              L_WEWY_HELP_SAVE_BAR, 0, attr_h);
+    do
+    {
+        znak = GET_char();
+        znak = znak & 0x00ff;
+        if (znak == Esc) /* porzucenie blankietu, do menu   */
+        {
+            if ((*wpisano) >= ZAP_MIN)
+            {
+                term_type(MY_MAX, X_L0,
+                          L_WEWY_HELP_QUIT_NO_SAVE, 0,ATTR_A);
+                do
+                {
+                    znak = GET_char();
+                    znak = znak & 0x00ff;
+                }
+                while (znak != 't' && znak != 'n');
+                if (znak == 'n')
+                {
+                    znak = TAB;
+                    continue;
+                }
+                if (znak == 't')
+                {
+                    przepisz(d_rek, d_oryg, rozmiar_ob);
+                    *zmiany = 0;
+                    if ((*wpisano) > ZAP_MIN + 1) /* #### ???? ##### */
+                        { *wynik = FONT6; return 1; } /* zmieniono decyzje - powrot do poprzedniej */
+                    term_cur(ypocz, X_0);
+                    (*wpisano) = UNDO;
+                    { *wynik = UNDO; return 1; } /* wyswietlenie poprawionego raportu i wyjscie */
+                }
+            }
+            wyjscie(Ok, liczba_danych);
+            /* na zewnatrz mozna wejsc na inny rekord  */
+            { *wynik = Esc; return 1; } /* dalej bedzie bez F2 */
+        }
+        if (znak == 'q') /* wyjscie bez zapisu, ale bez anul.danych */
+        {
+            wyjscie(Ok, liczba_danych);
+            { *wynik = TAB; return 1; } /*Esc; / * bylo TAB */
+        }
+        if (znak == SPEC || znak == EOS)
+        {
+            znak = GETchar();
+            znak = znak & 0x00ff;
+            if (znak == SHIFT_TAB || znak == CTRL_TAB)
+            {
+                przelacz_potwierdzanie();
+                continue;
+            }
+            if (znak == FONT2 && (*wpisano) >= ZAP_MIN)
+            {
+                if (l_oblig == 0)
+                {
+                    wyjscie(Ok, liczba_danych);
+                    ret = zapis_raportu(NULL, 0, 0);
+                    if (ret < 0)
+                    {
+                        (*wpisano) = UNDO;
+                        { *wynik = UNDO; return 1; }
+                    }
+                    { *wynik = Esc; return 1; }
+                }
+                term_type(MY_MAX, X_L0,
+                          L_WEWY_HELP_FILL_MANDATORY, 0,
+                          ATTR_A);
+                znak = czekaj_na_klawisz();
+                znak = znak & 0x00ff;
+                if (znak == CR) znak = TAB; /* powrot do edycji */
+                if (znak == 'q')
+                {
+                    wyjscie(Ok, liczba_danych);
+                    { *wynik = TAB; return 1; }
+                }
+            }
+        }
+    }
+    while (znak != TAB); /* TAB - powrot do tego samego raportu */
+    return 0;
+}
+
+/*   ================================================================ */
+int rap_blank(char* tytul, signed char* kod_raportu, int* nr_rekordu)
+{
+    int l_oblig = 0, dana = 0, znak, d0;
+    struct okno* ok;
+    signed char nr_raportu;
+    int rozmiar_ob, l_danych, ypocz;
+    char x_tyt = 0, y_tyt, *d_oryg = NULL, *d_rek = NULL, *zmiany;
+    static int wpisano = 0;
+    unsigned int tlo, attr_ok, attr_wp;
+    unsigned int text_a, attr_h, attr_d;
+    if (nr_blank < 0 || BL[nr_blank] == NULL || Ok == NULL)
+    {
+        komunikat_ent(MY_MAX, X_L0,ATTR_A, L_WEWY_BL_NOT_OPEN, nr_blank);
+        return -1;
+    }
+    liczba_danych = BL[nr_blank]->liczba_danych;
+    l_danych = liczba_danych;
+    if (l_danych == 0)
+    {
+        komunikat_ent(5, 1,ATTR_A, L_WEWY_BL_NO_DATA, nr_blank);
+        return -1 /*zamknij_blankiet()*/;
+    }
+    /*  nr_danej=0; */
+    ABORT = 0;
+    BLAD = 0;
+    Kolory(Akt_Kolor, &text_a, &tlo, &attr_d, &attr_ok, &attr_wp, &attr_inf, &attr_h);
+    y_tyt = Y_0 - 1;
+    if (BL[nr_blank]->ramka == 1)
+    {
+        Okno(Y_0 - 1, X_0 - 1, Y_maxBlank + 1, X_maxBlank + 1, text_a | tlo);
+        maluj_ramke(Y_0 - 1, X_0 - 1, Y_maxBlank + 1, X_maxBlank + 1, text_a | tlo);
+        y_tyt = Y_0 - 1;
+    }
+    else { if (tytul != NULL && strlen(tytul) > 0 && y_tyt == Y_0) Y_0++; }
+    if (tytul != NULL) x_tyt = X_0 + (X_maxBlank - X_0 - strlen(tytul) - 2) / 2;
+    term_flush();
+    tlo = tlo & (~TERM_FLUSH);
+    attr_ok = attr_ok & (~TERM_FLUSH);
+    attr_wp = attr_wp & (~TERM_FLUSH);
+    attr_d = attr_d & (~TERM_FLUSH);
+    attr_inf = attr_inf & (~TERM_FLUSH);
+    text_a = text_a & (~TERM_FLUSH);
+    attr_o[0] = attr_ok;
+    attr_o[1] = attr_o[0];
+    attr_dat[0] = attr_d;
+    attr_dat[1] = attr_dat[0];
+    attr_dat[2] = attr_dat[0];
+    attr_o[2] = attr_wp; /*attr_d|TERM_MAGENTA_BG; */
+    attr_dat[2] = attr_o[2];
+    attrtx[0] = text_a | tlo;
+    attrtx[1] = text_a | tlo | INVERSE;
+    attrtx[2] = attrtx[1];
+    /* ------------------------------------------------------------------ */
+    if (BL[nr_blank]->rek_danych_blank >= 0)
+        term_printf(y_tyt, x_tyt, attr_o[1], "%s %d ", tytul, BL[nr_blank]->rek_danych_blank);
+    else term_printf(y_tyt, x_tyt, attrtx[1], "%s", tytul);
+    Okno(Y_0, X_0, Y_maxBlank, X_maxBlank, text_a | tlo);
+    clr_Okno();
+    /* -------------------------------------------------------------------
+         wp=0 - prezentacja danych poczatkowych
+                        (text czarny, ?? na koncu i zielone okno)
+         wp=1 - wpis wartosci w oknie (tekst INVERSE i okno MAGENTA, ?? na koncu)
+         wp=2 - prezentacja danej po wpisie (text czarny, okno zielone, bez ?? )
+         ------------------------------------------------------------------- */
+    /*  wpisano=0; */
+    ypocz = m_wherey();
+    l_danych = rozmiesc_dane(l_danych, attr_d);
+    if (l_danych < 0) return -1;
     if (wpisano == UNDO) /* Po anulowaniu zmian  */
     {
         wyjscie(Ok, liczba_danych);
@@ -214,7 +314,6 @@ int rap_blank(char* tytul, signed char* kod_raportu, int* nr_rekordu)
         static char zmiany_dummy = 0;
         zmiany = &zmiany_dummy;
     }
-    wp = 0;
     nr_danej = dana;
     for (;;) /* obsluga raportu az do wyjscia */
     {
@@ -232,11 +331,7 @@ int rap_blank(char* tytul, signed char* kod_raportu, int* nr_rekordu)
         *nr_rekordu = BL[nr_blank]->nr_rekordu;
         if (wpisano < (*zmiany)) wpisano = (*zmiany); /* odtwarzamy stare zapisy */
         else *zmiany = wpisano; /* notujemy, ze byly zmiany w rekordzie */
-        if (blokada_zapisu != ZAPIS_DOWOLNY)
-        {
-            ret = Esc;
-            wpisano = 0;
-        }
+        if (blokada_zapisu != ZAPIS_DOWOLNY) wpisano = 0;
         if (znak == FONT1)
         {
             if ((Ok + dana)->proxy == 0)
@@ -255,87 +350,12 @@ int rap_blank(char* tytul, signed char* kod_raportu, int* nr_rekordu)
             wyjscie(Ok, liczba_danych);
             return znak; /* bylo ret */
         }
-        /* ----------------- cos zostalo wpisane ---------------------------- */
-        term_type(MY_MAX, X_L0,
-                  L_WEWY_HELP_SAVE_BAR, 0, attr_h);
-        do
         {
-            znak = GET_char();
-            znak = znak & 0x00ff;
-            if (znak == Esc) /* porzucenie blankietu, do menu   */
-            {
-                if (wpisano >= ZAP_MIN)
-                {
-                    term_type(MY_MAX, X_L0,
-                              L_WEWY_HELP_QUIT_NO_SAVE, 0,ATTR_A);
-                    do
-                    {
-                        znak = GET_char();
-                        znak = znak & 0x00ff;
-                    }
-                    while (znak != 't' && znak != 'n');
-                    if (znak == 'n')
-                    {
-                        znak = TAB;
-                        continue;
-                    }
-                    if (znak == 't')
-                    {
-                        przepisz(d_rek, d_oryg, rozmiar_ob);
-                        *zmiany = 0;
-                        if (wpisano > ZAP_MIN + 1) /* #### ???? ##### */
-                            return FONT6; /* zmieniono decyzje - powrot do poprzedniej */
-                        term_cur(ypocz, X_0);
-                        wpisano = UNDO;
-                        return UNDO; /* wyswietlenie poprawionego raportu i wyjscie */
-                    }
-                }
-                wyjscie(Ok, liczba_danych);
-                /* na zewnatrz mozna wejsc na inny rekord  */
-                return Esc; /* dalej bedzie bez F2 */
-            }
-            if (znak == 'q') /* wyjscie bez zapisu, ale bez anul.danych */
-            {
-                wyjscie(Ok, liczba_danych);
-                return TAB; /*Esc; / * bylo TAB */
-            }
-            if (znak == SPEC || znak == EOS)
-            {
-                znak = GETchar();
-                znak = znak & 0x00ff;
-                if (znak == SHIFT_TAB || znak == CTRL_TAB)
-                {
-                    przelacz_potwierdzanie();
-                    continue;
-                }
-                if (znak == FONT2 && wpisano >= ZAP_MIN)
-                {
-                    if (l_oblig == 0)
-                    {
-                        wyjscie(Ok, liczba_danych);
-                        ret = zapis_raportu(NULL, 0, 0);
-                        if (ret < 0)
-                        {
-                            wpisano = UNDO;
-                            return UNDO;
-                        }
-                        return Esc;
-                    }
-                    term_type(MY_MAX, X_L0,
-                              L_WEWY_HELP_FILL_MANDATORY, 0,
-                              ATTR_A);
-                    znak = czekaj_na_klawisz();
-                    znak = znak & 0x00ff;
-                    if (znak == CR) znak = TAB; /* powrot do edycji */
-                    if (znak == 'q')
-                    {
-                        wyjscie(Ok, liczba_danych);
-                        return TAB;
-                    }
-                }
-            }
+            int wynik;
+            if (pytaj_o_zapis(&wpisano, l_oblig, d_rek, d_oryg, rozmiar_ob, zmiany,
+                              ypocz, attr_h, &wynik))
+                return wynik;
         }
-        while (znak != TAB); /* TAB - powrot do tego samego raportu */
     } /* koniec raportu */
     /* ============= Interpretacja wyjsc: ===============================
        TAB   - zostalo cos do zapisania
