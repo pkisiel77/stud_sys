@@ -175,7 +175,7 @@ int set_services(void)
     return L_SYS + 1;
 ERR_MEM:
     {
-        fprintf(stderr, "\nBrak pamieci dla servisu %d", Nr_sys);
+        fprintf(stderr, L_CORE_ERR_NO_MEM_SERV, Nr_sys);
         getch();
         exit(1);
     }

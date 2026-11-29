@@ -19,14 +19,14 @@ int rap_blank(char* tytul, signed char* kod_raportu, int* nr_rekordu)
     unsigned int text_a, attr_h, attr_d;
     if (nr_blank < 0 || BL[nr_blank] == NULL || Ok == NULL)
     {
-        komunikat_ent(MY_MAX, X_L0,ATTR_A, " Blankiet %d nie otwarty. <Ent>", nr_blank);
+        komunikat_ent(MY_MAX, X_L0,ATTR_A, L_WEWY_BL_NOT_OPEN, nr_blank);
         return -1;
     }
     liczba_danych = BL[nr_blank]->liczba_danych;
     l_danych = liczba_danych;
     if (l_danych == 0)
     {
-        komunikat_ent(5, 1,ATTR_A, " Brak danych blankietu %d: <Ent>", nr_blank);
+        komunikat_ent(5, 1,ATTR_A, L_WEWY_BL_NO_DATA, nr_blank);
         return -1 /*zamknij_blankiet()*/;
     }
     /*  nr_danej=0; */
@@ -257,7 +257,7 @@ int rap_blank(char* tytul, signed char* kod_raportu, int* nr_rekordu)
         }
         /* ----------------- cos zostalo wpisane ---------------------------- */
         term_type(MY_MAX, X_L0,
-                  "|<Tab>-powrot do danych|<F2> -ZAPIS|<q> -WYJSCIE|<Esc> -wyjscie Z ANULOW.ZMIAN |", 0, attr_h);
+                  L_WEWY_HELP_SAVE_BAR, 0, attr_h);
         do
         {
             znak = GET_char();
@@ -267,7 +267,7 @@ int rap_blank(char* tytul, signed char* kod_raportu, int* nr_rekordu)
                 if (wpisano >= ZAP_MIN)
                 {
                     term_type(MY_MAX, X_L0,
-                              "|  Chcesz zakonczyc raport BEZ WPISU !!! <t/n> ?? |", 0,ATTR_A);
+                              L_WEWY_HELP_QUIT_NO_SAVE, 0,ATTR_A);
                     do
                     {
                         znak = GET_char();
@@ -322,7 +322,7 @@ int rap_blank(char* tytul, signed char* kod_raportu, int* nr_rekordu)
                         return Esc;
                     }
                     term_type(MY_MAX, X_L0,
-                              "|Wpisz dane OBLIGATORYJNE (ze znakiem ?? ) -<Ent>; lub wyjdz bez zapisu -<q>|", 0,
+                              L_WEWY_HELP_FILL_MANDATORY, 0,
                               ATTR_A);
                     znak = czekaj_na_klawisz();
                     znak = znak & 0x00ff;
@@ -389,7 +389,7 @@ char* dane_oryginalne(int nr_rekordu, char* tytul, char** d_rek,
                 zn = tytul[30];
                 tytul[30] = 0;
             }
-            komunikat_ent(MY_MAX, 1,ATTR_A, "%s. Brak miejsca na dane. Bedzie bierny  !! <Ent> ",
+            komunikat_ent(MY_MAX, 1,ATTR_A, L_WEWY_BL_NO_ROOM_PASSIVE,
                           tytul);
             if (zn != 0) tytul[30] = zn;
             *rozmiar = 0;
@@ -507,7 +507,7 @@ D:
         if (ret == -1)
         {
             term_type(MY_MAX, X_L0,
-                      " Nie mozna otworzyc blankietu !! <Ent> ", 0,ATTR_A);
+                      L_WEWY_BL_CANT_OPEN, 0,ATTR_A);
             czekaj_na_klawisz();
             return (char*)-1;
         }
@@ -554,7 +554,7 @@ D:
     }
     if (ret < 0)
     {
-        komunikat_ent(MY_MAX, X_L0,ATTR_A, " Brak danych w blankiecie %d: nr_danej=%d nr_ob=%d . <Ent> ",
+        komunikat_ent(MY_MAX, X_L0,ATTR_A, L_WEWY_BL_NO_DATA_ITEM,
                       nr_blank, nr_danej, *nr_ob);
         return (char*)-1;
     }
@@ -681,7 +681,7 @@ int obsluga_wpisu(int dana, struct okno* Ok, int liczba, unsigned int attr_dat[]
             if (ret >= 0)
             {
                 term_printf(MY_MAX, X_L0, attr_h,
-                            "|  Wpis danej: <Esc> - wyjscie|  <Ent> - akceptacja | <%c, %c> - inkrementacja   |",
+                            L_WEWY_HELP_ENTRY,
                             24, 25);
                 term_cur(MY_MAX, X_L0 + 1);
                 if (ok->blok_wpisu == 1)
@@ -747,79 +747,79 @@ int obsluga_wpisu(int dana, struct okno* Ok, int liczba, unsigned int attr_dat[]
             {
             case 7: /* help= 1+2+4- raport+menu+tablica */
                 term_printf(MY_MAX, X_L0, attr_h,
-                            "|<%c,%c,%c,%c>-dana|<F1>-raport|<F3>-menu|<F4>-tabl",
+                            L_WEWY_HELP_7,
                             24, 25, 26, arrow);
-                if (ok->blok_wpisu == 0) term_type(MY_MAX, m_wherex(), "|<ENT>-edycja |<Esc,Tab>-wyjscie |", 0, attr_h);
-                else term_type(MY_MAX, m_wherex(), "ica  | <Esc,Tab>-wyjscie z rap.  |", 0, attr_h);
+                if (ok->blok_wpisu == 0) term_type(MY_MAX, m_wherex(), L_WEWY_HELP_EDIT_EXIT, 0, attr_h);
+                else term_type(MY_MAX, m_wherex(), L_WEWY_HELP_7_END, 0, attr_h);
                 break;
             case 6: /* help= 2+4- menu+tablica */
                 term_printf(MY_MAX, X_L0, attr_h,
-                            "|<%c,%c,%c,%c>-wybor danej|<F3>-menu |<F4>-tablica",
+                            L_WEWY_HELP_6,
                             24, 25, 26, arrow);
-                if (ok->blok_wpisu == 0) term_type(MY_MAX, m_wherex(), "|<ENT>-edycja |<Esc,Tab>-wyjscie |", 0, attr_h);
-                else term_type(MY_MAX, m_wherex(), "  | <Esc,Tab>-wyjscie z raportu  |", 0, attr_h);
+                if (ok->blok_wpisu == 0) term_type(MY_MAX, m_wherex(), L_WEWY_HELP_EDIT_EXIT, 0, attr_h);
+                else term_type(MY_MAX, m_wherex(), L_WEWY_HELP_EXIT_REPORT_1, 0, attr_h);
 
                 break;
             case 5: /* help= 1+4- raport+tablica */
                 term_printf(MY_MAX, X_L0, attr_h,
-                            "|<%c,%c,%c,%c>-wybor danej|<F1>-raport|<F4>-tablica",
+                            L_WEWY_HELP_5,
                             24, 25, 26, arrow);
-                if (ok->blok_wpisu == 0) term_type(MY_MAX, m_wherex(), "|<ENT>-edycja |<Esc,Tab>-wyjscie |", 0, attr_h);
-                else term_type(MY_MAX, m_wherex(), "  | <Esc,Tab>-wyjscie z raportu  |", 0, attr_h);
+                if (ok->blok_wpisu == 0) term_type(MY_MAX, m_wherex(), L_WEWY_HELP_EDIT_EXIT, 0, attr_h);
+                else term_type(MY_MAX, m_wherex(), L_WEWY_HELP_EXIT_REPORT_1, 0, attr_h);
 
                 break;
             case 4: /* help= 4- tablica */
                 term_printf(MY_MAX, X_L0, attr_h,
-                            "|<%c,%c,%c,%c,Home,End>-wybor danej |<F4>- tablica",
+                            L_WEWY_HELP_4,
                             24, 25, 26, arrow);
-                if (ok->blok_wpisu == 0) term_type(MY_MAX, m_wherex(), "|<ENT>-edycja |<Esc,Tab>-wyjscie |", 0, attr_h);
-                else term_type(MY_MAX, m_wherex(), " | <Esc,Tab> - wyjscie z raportu |", 0, attr_h);
+                if (ok->blok_wpisu == 0) term_type(MY_MAX, m_wherex(), L_WEWY_HELP_EDIT_EXIT, 0, attr_h);
+                else term_type(MY_MAX, m_wherex(), L_WEWY_HELP_EXIT_REPORT_2, 0, attr_h);
                 break;
             case 14: /* help= 14- tablica i grafika */
                 term_printf(MY_MAX, X_L0, attr_h,
-                            "|<%c,%c,%c,%c,Home,End>-wybor|<F1>-wykr.|<F4>-tabl",
+                            L_WEWY_HELP_14,
                             24, 25, 26, arrow);
-                if (ok->blok_wpisu == 0) term_type(MY_MAX, m_wherex(), "|<ENT>-edycja |<Esc,Tab>-wyjscie |", 0, attr_h);
-                else term_type(MY_MAX, m_wherex(), " | <Esc,Tab> - wyjscie z raportu |", 0, attr_h);
+                if (ok->blok_wpisu == 0) term_type(MY_MAX, m_wherex(), L_WEWY_HELP_EDIT_EXIT, 0, attr_h);
+                else term_type(MY_MAX, m_wherex(), L_WEWY_HELP_EXIT_REPORT_2, 0, attr_h);
                 break;
             case 3:
                 term_printf(MY_MAX, X_L0, attr_h,
-                            "|<%c,%c,%c,%c>-wybor danej|<F1>-raport |<F3>-menu ",
+                            L_WEWY_HELP_3,
                             24, 25, 26, arrow);
-                if (ok->blok_wpisu == 0) term_type(MY_MAX, m_wherex(), "|<ENT>-edycja |<Esc,Tab>-wyjscie |", 0, attr_h);
-                else term_type(MY_MAX, m_wherex(), "| <Esc,Tab> - wyjscie z raportu  |", 0, attr_h);
+                if (ok->blok_wpisu == 0) term_type(MY_MAX, m_wherex(), L_WEWY_HELP_EDIT_EXIT, 0, attr_h);
+                else term_type(MY_MAX, m_wherex(), L_WEWY_HELP_EXIT_REPORT_3, 0, attr_h);
                 break;
             case 2:
                 term_printf(MY_MAX, X_L0, attr_h,
-                            "|<%c,%c,%c,%c,Home,End>-wybor danej |<F1,F3>-menu ",
+                            L_WEWY_HELP_2,
                             24, 25, 26, arrow);
-                if (ok->blok_wpisu == 0) term_type(MY_MAX, m_wherex(), "|<ENT>-edycja |<Esc,Tab>-wyjscie |", 0, attr_h);
-                else term_type(MY_MAX, m_wherex(), " | <Esc,Tab> - wyjscie z raportu |", 0, attr_h);
+                if (ok->blok_wpisu == 0) term_type(MY_MAX, m_wherex(), L_WEWY_HELP_EDIT_EXIT, 0, attr_h);
+                else term_type(MY_MAX, m_wherex(), L_WEWY_HELP_EXIT_REPORT_2, 0, attr_h);
                 break;
             case 1:
                 term_printf(MY_MAX, X_L0, attr_h,
-                            "|<%c,%c,%c,%c,Home,End>-wybor danej |<F1>-raport ",
+                            L_WEWY_HELP_1,
                             24, 25, 26, arrow);
-                if (ok->blok_wpisu == 0) term_type(MY_MAX, m_wherex(), "|<ENT>-edycja |<Esc,Tab>-wyjscie |", 0, attr_h);
-                else term_type(MY_MAX, m_wherex(), " | <Esc,Tab> - wyjscie z raportu |", 0, attr_h);
+                if (ok->blok_wpisu == 0) term_type(MY_MAX, m_wherex(), L_WEWY_HELP_EDIT_EXIT, 0, attr_h);
+                else term_type(MY_MAX, m_wherex(), L_WEWY_HELP_EXIT_REPORT_2, 0, attr_h);
                 break;
             case 0:
                 term_printf(MY_MAX, X_L0, attr_h, /*TERM_CYAN|INVERSE|TERM_FLUSH,*/
-                            "|<%c,%c,%c,%c, Home, End> - wybor danej ",
+                            L_WEWY_HELP_0,
                             24, 25, 26, arrow);
                 if (ok->blok_wpisu == 0)
-                    term_type(MY_MAX, m_wherex(), "|<ENT> - edycja danej |<Esc,Tab> - wyjscie |",
+                    term_type(MY_MAX, m_wherex(), L_WEWY_HELP_EDIT_ITEM_EXIT,
                               0, attr_h);
-                else term_type(MY_MAX, m_wherex(), "do prezent.| <Esc,Tab> - wyjscie z raportu |", 0, attr_h);
+                else term_type(MY_MAX, m_wherex(), L_WEWY_HELP_VIEW_EXIT_REPORT, 0, attr_h);
                 break;
             case 16:
                 term_printf(MY_MAX, X_L0, attr_h, /*TERM_CYAN|INVERSE|TERM_FLUSH,*/
-                            "|<%c,%c,%c,%c,Home,End>-wybor|<F1>-wykr.",
+                            L_WEWY_HELP_16,
                             24, 25, 26, arrow);
                 if (ok->blok_wpisu == 0)
-                    term_type(MY_MAX, m_wherex(), "|<ENT> - edycja danej |<Esc,Tab> - wyjscie |",
+                    term_type(MY_MAX, m_wherex(), L_WEWY_HELP_EDIT_ITEM_EXIT,
                               0, attr_h);
-                else term_type(MY_MAX, m_wherex(), "do prezent.| <Esc,Tab> - wyjscie z raportu |", 0, attr_h);
+                else term_type(MY_MAX, m_wherex(), L_WEWY_HELP_VIEW_EXIT_REPORT, 0, attr_h);
             default: break;
             }
             /* klawisze: <UP, DOWN, RIGHT, LEFT, HOME, END, CR, Esc, TAB>  */
@@ -858,7 +858,7 @@ int obsluga_wpisu(int dana, struct okno* Ok, int liczba, unsigned int attr_dat[]
                         Tabl = 0;
                     }
                     term_printf(MY_MAX, X_L0, attr_h, /*TERM_CYAN|INVERSE|TERM_FLUSH,*/
-                                "|  Wpis danej: <Esc> - wyjscie|  <Ent> - akceptacja | <%c, %c> - inkrementacja   |",
+                                L_WEWY_HELP_ENTRY,
                                 24, 25);
                     term_type(MY_MAX, X_L0 + 1, L_WEWY_DATA_ENTRY, 0, attr_o[2]);
                     break;
@@ -1020,9 +1020,9 @@ int obsluga_wpisu(int dana, struct okno* Ok, int liczba, unsigned int attr_dat[]
                             wp = 3;
                             if (ok->blok_wpisu == 1) wp = -3;
                             term_printf(MY_MAX, X_L0, attr_h,
-                                        "|<%c,%c,%c,%c,Home,End>-wybor opcji  | <Ent> - akceptacja | <Esc> - wyjscie z menu  |",
+                                        L_WEWY_HELP_MENU_BAR,
                                         24, 25, 26, arrow);
-                            term_printf(MY_MAX, X_L0 + 1, attr_o[2], "<%c,%c,%c,%c,Home,End> - wybor opcji",
+                            term_printf(MY_MAX, X_L0 + 1, attr_o[2], L_WEWY_HELP_MENU_SHORT,
                                         24, 25, 26, arrow);
                         }
                         if ((help & 0x04) == 4 && (znak == FONT4))
@@ -1031,12 +1031,12 @@ int obsluga_wpisu(int dana, struct okno* Ok, int liczba, unsigned int attr_dat[]
                             wp = 4; /* if(ok->blok_wpisu==1) wp=-4; ### */
                             if (ok->blok_wpisu == 1) wp = 5; /* wpis w tabl.dodane 27.01.98 */
                             term_printf(MY_MAX, X_L0, attr_h,
-                                        "|<%c,%c,%c,%c,Home,End> - wybierz do edycji | <Ent> - akceptacja | <Esc> - wyjscie |",
+                                        L_WEWY_HELP_TABLE_BAR,
                                         24, 25, 26, arrow);
                             if (ok->blok_wpisu == 1)
-                                term_type(MY_MAX, X_L0 + 1, " Przeglad danych bez prawa ich edycji  ", 0, attr_o[2]);
+                                term_type(MY_MAX, X_L0 + 1, L_WEWY_HELP_TABLE_VIEW, 0, attr_o[2]);
                             else
-                                term_printf(MY_MAX, X_L0 + 1, attr_o[2], "<%c,%c,%c,%c,Home,End> - wybierz do edycji ",
+                                term_printf(MY_MAX, X_L0 + 1, attr_o[2], L_WEWY_HELP_TABLE_SHORT,
                                             24, 25, 26, arrow);
                         }
                         znak = CR;
@@ -1065,7 +1065,7 @@ int obsluga_wpisu(int dana, struct okno* Ok, int liczba, unsigned int attr_dat[]
                 }
             }
             break;
-        default: komunikat(MY_MAX, X_L0,ATTR_A, " !! Cos zle w blankiecie: mod=%d", mod);
+        default: komunikat(MY_MAX, X_L0,ATTR_A, L_WEWY_BL_SOMETHING_WRONG, mod);
             mod = 1;
         } /* koniec switch(mod) */
     }
@@ -1219,7 +1219,7 @@ int otworz_blankiet(signed char kolor, signed char ramka, int yp,
     }
     if (i == LRAP_BL)
     {
-        komunikat_ent(MY_MAX, X_L0, ATTR_A, "Nie zdefiniowany raport %d. <ENT> ", kod_raportu);
+        komunikat_ent(MY_MAX, X_L0, ATTR_A, L_WEWY_BL_REPORT_UNDEF, kod_raportu);
         return -1;
     }
     R = RAP[i];
@@ -1267,7 +1267,7 @@ int otworz_blankiet(signed char kolor, signed char ramka, int yp,
     nr_blank++;
     if (nr_blank == LBLANK)
     {
-        komunikat_ent(MY_MAX, X_L0,ATTR_A, " Przekroczony limit blankietow (%d). <Ent>",LBLANK);
+        komunikat_ent(MY_MAX, X_L0,ATTR_A, L_WEWY_BL_LIMIT,LBLANK);
         nr_blank--;
         return -2;
     }
@@ -1280,7 +1280,7 @@ int otworz_blankiet(signed char kolor, signed char ramka, int yp,
             zn = R->tytul[30];
             R->tytul[30] = 0;
         }
-        komunikat_ent(MY_MAX, X_L0,ATTR_A, " %s. Brak pamieci dla opisu blankietu %d. <Ent>", R->tytul, nr_blank);
+        komunikat_ent(MY_MAX, X_L0,ATTR_A, L_WEWY_BL_NO_MEM_DESC, R->tytul, nr_blank);
         nr_blank--;
         if (zn != 0) R->tytul[30] = zn;
         return -1;
@@ -1295,7 +1295,7 @@ int otworz_blankiet(signed char kolor, signed char ramka, int yp,
             zn = R->tytul[30];
             R->tytul[30] = 0;
         }
-        komunikat_ent(MY_MAX, X_L0,ATTR_A, "%s. Brak pamieci dla blankietu %d: <Ent>",
+        komunikat_ent(MY_MAX, X_L0,ATTR_A, L_WEWY_BL_NO_MEM,
                       R->tytul, nr_blank);
         nr_blank--;
         if (zn != 0) R->tytul[30] = zn;

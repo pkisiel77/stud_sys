@@ -11,13 +11,13 @@ int sprawdz_nr_danej(void)
 {
     if (Ok == NULL)
     {
-        komunikat_ent(MY_MAX, X_L0,ATTR_A, " Brak adresu dla danej %d blankietu. <Ent> ",
+        komunikat_ent(MY_MAX, X_L0,ATTR_A, L_WEWY_NO_ITEM_ADDR,
                       nr_danej);
         return -1;
     }
     if (nr_danej >= liczba_danych)
     {
-        komunikat_ent(MY_MAX, X_L0,ATTR_A, " Za duzo danych w blankiecie: nr_danej=%d l_danych=%d. <Ent> ",
+        komunikat_ent(MY_MAX, X_L0,ATTR_A, L_WEWY_TOO_MANY_ITEMS,
                       nr_danej, liczba_danych);
         return -1;
     }
@@ -136,7 +136,7 @@ int dana_double(int y, int x, char* monit, double* w_min, double* w_max,
     if (Ok == NULL) return -1;
     if (nr_danej >= liczba_danych)
     {
-        komunikat_ent(MY_MAX, X_L0,ATTR_A, " Za duzo danych w blankiecie: nr_danej=%d l_danych=%d. <Ent> ",
+        komunikat_ent(MY_MAX, X_L0,ATTR_A, L_WEWY_TOO_MANY_ITEMS,
                       nr_danej, liczba_danych);
         return -1;
     }
@@ -562,7 +562,7 @@ void dane_helpu(char* hformat, char* help[], va_list* ap)
             }
             if (*zn == EOS)
             {
-                komunikat_ent(MY_MAX, X_L0,ATTR_A, " Blad formatu %s w grupie (zn=%c, k=%d). <Ent>", form, *zn, k);
+                komunikat_ent(MY_MAX, X_L0,ATTR_A, L_WEWY_GRP_FMT_ERR_ZN_K, form, *zn, k);
                 break;
             }
             if (k == 4)
@@ -578,7 +578,7 @@ void dane_helpu(char* hformat, char* help[], va_list* ap)
                         char* _va_peek_nxt = va_arg(*ap, char*); /* nastepny arg */
                         if (lz >= LHELP || _va_peek_nxt == NULL)
                         {
-                            komunikat_ent(MY_MAX, X_L0,ATTR_A, " Brak liczby danych dla spec. %s w grupie (zn=%c k=%d). <Ent>",
+                            komunikat_ent(MY_MAX, X_L0,ATTR_A, L_WEWY_GRP_NO_COUNT_ZN_K,
                                           form, *zn, k);
                             break;
                         }
@@ -590,7 +590,7 @@ void dane_helpu(char* hformat, char* help[], va_list* ap)
                 }
                 else
                 {
-                    komunikat_ent(MY_MAX, X_L0,ATTR_A, " Brak liczby danych dla spec. %s w grupie - zn=%c k=%d. <Ent>",
+                    komunikat_ent(MY_MAX, X_L0,ATTR_A, L_WEWY_GRP_NO_COUNT_ZN_K2,
                                   form, *zn, k);
                     /*fprintf(mystderr,"\n zle dane_form=%s",zn); */
                     break;
@@ -631,18 +631,18 @@ void dane_helpu(char* hformat, char* help[], va_list* ap)
                 if (*zn == EOS)
                 {
                     komunikat_ent(MY_MAX, X_L0,ATTR_A,
-                                  " Brak klamry ] lub liczby stringow w formacie %s grupy (k=%d). <Ent>", form, k);
+                                  L_WEWY_GRP_NO_BRACKET, form, k);
                     break;
                 }
                 if (typ != 's' && typ != 'S')
                 {
-                    komunikat_ent(MY_MAX, X_L0,ATTR_A, " Blad (s) formatu %s w grupie. <Ent>", form);
+                    komunikat_ent(MY_MAX, X_L0,ATTR_A, L_WEWY_GRP_FMT_ERR_S, form);
                     break;
                 }
                 lzm++;
                 if (lzm == LHELP)
                 {
-                    komunikat_ent(MY_MAX, X_L0,ATTR_A, " Za duzo danych w grupie. <Ent>");
+                    komunikat_ent(MY_MAX, X_L0,ATTR_A, L_WEWY_GRP_TOO_MANY);
                     break;
                 }
                 help[lzm] = va_arg(*ap, char*);
@@ -954,7 +954,7 @@ int dana_koment(int yo, int xo, char* format, ...)
     text = (char*)Malloc(l * sizeof(char));
     if (text == NULL)
     {
-        komunikat_ent(MY_MAX, X_L0,ATTR_A, " Brak pamieci na komentarz: %s. <Ent> ",
+        komunikat_ent(MY_MAX, X_L0,ATTR_A, L_WEWY_NO_MEM_COMMENT,
                       bufor);
         return -1;
     }
@@ -1041,27 +1041,27 @@ int blankiet(signed char* kod_raportu, int* nr_ob, int xp,
             {
                 char format_inny_rek[32];
                 if (ob_pocz == ob_konc)
-                    snprintf(format_inny_rek, sizeof(format_inny_rek), "| Chcesz WYJSC z RAPORTU ??? ");
+                    snprintf(format_inny_rek, sizeof(format_inny_rek), L_WEWY_HELP_ASK_EXIT_REPORT);
                 else
-                    snprintf(format_inny_rek, sizeof(format_inny_rek), "| <%c,%c,%c,%c,Home,End>-inny rek", 24, 25, 26, arrow);
+                    snprintf(format_inny_rek, sizeof(format_inny_rek), L_WEWY_HELP_OTHER_REC, 24, 25, 26, arrow);
 
                 if (*zapis == 1)
                 {
                     term_printf(MY_MAX, 0, TERM_CYAN | INVERSE | TERM_FLUSH,
-                                "|<Tab>-powrot do edycji | <%c,%c,%c,%c,Home,End>-inny rek|<F2>-ZAPIS |<Esc>-wyjscie |",
+                                L_WEWY_HELP_EDIT_SAVE_BAR,
                                 24, 25, 26, arrow);
-                    term_printf(MY_MAX, 24, ATTR_A, "%s%s", format_inny_rek, "|<F2>-ZAPIS|");
+                    term_printf(MY_MAX, 24, ATTR_A, "%s%s", format_inny_rek, L_WEWY_HELP_SAVE);
                 }
                 else
                 {
                     term_printf(MY_MAX, 0, TERM_CYAN | INVERSE | TERM_FLUSH,
-                                "| <Tab> - powrot do edycji raportu | <%c,%c,%c,%c,Home,End>-inny rek|<Esc>-wyjscie |",
+                                L_WEWY_HELP_EDIT_BAR,
                                 24, 25, 26, arrow);
                     term_printf(MY_MAX, X_L0 + 35, ATTR_A, "%s%s", format_inny_rek, "|");
                 }
       }
                 if (blankiet_ret_read_only(Ret))
-                    komun_text(MY_MAX, 0, "|PREZENTACJA DANYCH bez prawa zmian", 0, TERM_CYAN | INVERSE | TERM_FLUSH);
+                    komun_text(MY_MAX, 0, L_WEWY_HELP_VIEW_ONLY, 0, TERM_CYAN | INVERSE | TERM_FLUSH);
         }
         /* ================== WYBOR OPCJI JW =========================== */
         ret = Esc_Tab_wybor_toru(Ret, kod_raportu, nr_ob, ob_pocz, ob_konc,

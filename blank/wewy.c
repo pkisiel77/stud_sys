@@ -104,7 +104,7 @@ char mgetch(char* monit)
     co = strlen(monit);
     if (co < 3)
     {
-        term_printf(y_akt, x_akt, attryb, "Brak wzorca funkcji mgetch() %s ??. Nacisnij dowolny klawisz", monit);
+        term_printf(y_akt, x_akt, attryb, L_WEWY_NO_MGETCH_PATTERN, monit);
         czekaj_na_klawisz(); /* dev_mode(0,opcje,_DEV_MODES);*/
         return 0;
     }
@@ -258,7 +258,7 @@ int mscanf(char* stos, ...)
         x_akt = x_akt0;
         term_printf(y_akt, x_akt, attryb, "mscanf(%s)");
         yplus();
-        term_printf(y_akt, x_akt, attryb, "Brak specyfikacji. Koniec ?? <q> ", monit);
+        term_printf(y_akt, x_akt, attryb, L_WEWY_NO_SPEC_QUIT, monit);
         cc = Get_Char();
         f = cc & 0x00FF;
         if (f == 'q')
@@ -420,7 +420,7 @@ D:
             }
             break;
         default:
-            komunikat(MY_MAX, X_L0, attryb, "Bledna specyfikacja %c formatu. Koniec ?? <q> ", f);
+            komunikat(MY_MAX, X_L0, attryb, L_WEWY_BAD_SPEC_QUIT, f);
             cc = Get_Char();
             f = cc & 0x00FF;
             if (f == 'q') { return (0); }
@@ -514,7 +514,7 @@ int bscanf(char* text, unsigned int attrtx, char* stos, ...)
         x_akt = x_akt0;
         term_printf(y_akt, x_akt, attryb, "mscanf(%s)");
         yplus();
-        term_printf(y_akt, x_akt, attryb, "Brak specyfikacji. Koniec ?? <q> ", monit);
+        term_printf(y_akt, x_akt, attryb, L_WEWY_NO_SPEC_QUIT, monit);
         cc = Get_Char();
         f = cc & 0x00FF;
         if (f == 'q')
@@ -689,7 +689,7 @@ D:
             }
             break;
         default:
-            komunikat(MY_MAX, X_L0, attryb, "Bledna specyfikacja %c formatu. Koniec ?? <q> ", f);
+            komunikat(MY_MAX, X_L0, attryb, L_WEWY_BAD_SPEC_QUIT, f);
             cc = Get_Char();
             f = cc & 0x00FF;
             if (f == 'q')
@@ -1384,7 +1384,7 @@ void mAbort()
     term_printf(y_akt, x_akt, attryb, "+---------------------------------------+");
     yplus();
     x_akt = x_akt0;
-    term_printf(y_akt, x_akt, attryb, "|   ABORT programu !!! ?? TAK - 't'     |");
+    term_printf(y_akt, x_akt, attryb, "|" L_WEWY_ABORT_PROMPT "|");
     yplus();
     x_akt = x_akt0;
     term_printf(y_akt, x_akt, attryb, "+---------------------------------------+");
@@ -1503,7 +1503,7 @@ int okno_menu(char* opcje[], int kmax, int opcja0,
         if (ramka > 0) tx_size += 2;
         if (tx_size > MXR_MAX)
         {
-            komun_text(MY_MAX, X_L0, " Za dlugi tekst opcji w menu. <Ent>", 0,ATTR_A);
+            komun_text(MY_MAX, X_L0, L_WEWY_MENU_OPT_TOO_LONG, 0,ATTR_A);
             czekaj_na_klawisz();
         }
         Xm = Xp + tx_size - 1;
@@ -1557,7 +1557,7 @@ int okno_menu(char* opcje[], int kmax, int opcja0,
     buf = Malloc(l_linii * sizeof(char**));
     if (buf == NULL)
     {
-        komun_text(MY_MAX, 1, " Brak pamieci dla menu. <Ent>", 0,ATTR_A);
+        komun_text(MY_MAX, 1, L_WEWY_NO_MEM_MENU, 0,ATTR_A);
         czekaj_na_klawisz();
         return -1;
     }
@@ -1571,7 +1571,7 @@ int okno_menu(char* opcje[], int kmax, int opcja0,
         buf[n] = (char*)Malloc(tx_size * k + 1);
         if (buf[n] == NULL)
         {
-            komun_text(MY_MAX, 1, " Brak pamieci dla menu. <Ent>", 0,ATTR_A);
+            komun_text(MY_MAX, 1, L_WEWY_NO_MEM_MENU, 0,ATTR_A);
             for (k = 0; k < n; k++)
             {
                 Free(buf[k]);
@@ -1890,7 +1890,7 @@ char* szukaj_formatow(char* format, char typ, char** zp)
             }
             if (typ != zn)
             {
-                komunikat_ent(MY_MAX, 1,ATTR_A, " Bledny format %s w okno_tabl_..(). <Ent> ",
+                komunikat_ent(MY_MAX, 1,ATTR_A, L_WEWY_BAD_FMT_TABL,
                               format);
                 z = NULL;
                 break;
@@ -2009,7 +2009,7 @@ char czy_format(char* form, int* cd)
             if (k == 0) return form[j];
             else
             {
-                komunikat_ent(5, 1,ATTR_A, " Bledny format %s. <Ent>", form);
+                komunikat_ent(5, 1,ATTR_A, L_WEWY_BAD_FMT, form);
             }
             *cd = j + 1;
             return EOS;
@@ -2023,7 +2023,7 @@ char czy_format(char* form, int* cd)
             }
             else
             {
-                komunikat_ent(5, 1,ATTR_A, " Bledny format %s. <Ent>", form);
+                komunikat_ent(5, 1,ATTR_A, L_WEWY_BAD_FMT, form);
             }
             return EOS;
         }
@@ -2036,7 +2036,7 @@ char czy_format(char* form, int* cd)
             }
             else
             {
-                komunikat_ent(5, 1,ATTR_A, " Bledny format %s. <Ent>", form);
+                komunikat_ent(5, 1,ATTR_A, L_WEWY_BAD_FMT, form);
             }
             return EOS;
         }
@@ -2176,7 +2176,7 @@ signed char zamknij_blankiet(int* nr_rekordu)
         i = 0;
         if (BL[nr_blank] == NULL)
         {
-            komunikat_ent(5, 1,ATTR_A, " Zla specyfikacja blankietu %d: <Ent>", nr_blank);
+            komunikat_ent(5, 1,ATTR_A, L_WEWY_BL_BAD_SPEC, nr_blank);
             nr_blank--;
             i = 1;
             k = 1;
@@ -2187,7 +2187,7 @@ signed char zamknij_blankiet(int* nr_rekordu)
     if (Ok == NULL) Ok = Okn;
     if (Ok != Okn)
     {
-        komunikat(5, 1,ATTR_A, " Blankiet %d Ok=%d: <Ent>", nr_blank, Ok);
+        komunikat(5, 1,ATTR_A, L_WEWY_BL_STATE, nr_blank, Ok);
         ok = Ok;
         for (i = 0; i < liczba_danych; i++, ok++)
         {
@@ -2215,7 +2215,7 @@ signed char zamknij_blankiet(int* nr_rekordu)
         if (*nr_rekordu != BL[nr_blank]->nr_rekordu)
         {
             komunikat_ent(MY_MAX, X_L0,ATTR_A,
-                          " Niezgodnosc rekordu dekl.(%d) z zapisem (%d) w zamykanym blankiecie %d. <ENT> ",
+                          L_WEWY_BL_REC_MISMATCH,
                           *nr_rekordu, BL[nr_blank]->nr_rekordu, nr_blank);
         }
         if (nr_blank == 0)
@@ -2246,7 +2246,7 @@ signed char zamknij_blankiet(int* nr_rekordu)
         *nr_rekordu = BL[nr_blank]->nr_rekordu;
         if (nr_raportu < 0 || nr_raportu > LRAP_BL)
         {
-            komunikat_ent(5, 1,ATTR_A, " Zla specyfikacja blankietu %d (nr_raportu=%d): <Ent>",
+            komunikat_ent(5, 1,ATTR_A, L_WEWY_BL_BAD_SPEC_REP,
                           nr_blank, nr_raportu);
             if (nr_blank >= 0) nr_blank--;
             return -1;

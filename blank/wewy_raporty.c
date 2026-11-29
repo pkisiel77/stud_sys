@@ -527,7 +527,7 @@ int def_Report(signed char kod_raportu, int anim_pid, int ob_pocz,
     }
     if (ob_konc < ob_pocz)
     {
-        komunikat_ent(MY_MAX, 1,ATTR_A, "%s. Brak obiektow raportu !! <Ent> ", tytul);
+        komunikat_ent(MY_MAX, 1,ATTR_A, L_WEWY_REP_NO_OBJECTS, tytul);
         return -1;
     }
     for (i = 0; i < LRAP_BL; i++)
@@ -578,7 +578,7 @@ int def_Report(signed char kod_raportu, int anim_pid, int ob_pocz,
             zn = tytul[40];
             tytul[40] = 0;
         }
-        komunikat_ent(MY_MAX, 1,ATTR_A, "%s. Brak miejsca na dane !! <Ent> ",
+        komunikat_ent(MY_MAX, 1,ATTR_A, L_WEWY_REP_NO_ROOM,
                       tytul);
         if (zn != 0) tytul[40] = zn;
         return -1;
@@ -633,7 +633,7 @@ int def_Report(signed char kod_raportu, int anim_pid, int ob_pocz,
                 int l = strlen(tytul), zn = 0;
                 if (l > 30) zn = tytul[30];
                 tytul[30] = 0;
-                komunikat_ent(MY_MAX, X_L0,ATTR_A, "%s. Brak pamieci na notatnik. Bedzie tylko bierny. <ENT> ",
+                komunikat_ent(MY_MAX, X_L0,ATTR_A, L_WEWY_REP_NO_MEM_NOTEPAD,
                               tytul);
                 if (zn != 0) tytul[30] = zn;
                 R->uprawnienia = -1;
@@ -648,7 +648,7 @@ int def_Report(signed char kod_raportu, int anim_pid, int ob_pocz,
                     int l = strlen(tytul), zn = 0;
                     if (l > 30) zn = tytul[30];
                     tytul[30] = 0;
-                    komunikat(MY_MAX, X_L0,ATTR_A, "%s. Brak pamieci na notatnik. Bedzie tylko bierny. <ENT> ",
+                    komunikat(MY_MAX, X_L0,ATTR_A, L_WEWY_REP_NO_MEM_NOTEPAD,
                               tytul);
                     if (zn != 0) tytul[30] = zn;
                     Free(R->zapis);
@@ -1048,7 +1048,7 @@ char* strukt_danych_raportu(struct reports* R, int* rozmiar_ob, int i)
             int l = strlen(R->tytul), zn = 0;
             if (l > 30) zn = R->tytul[30];
             R->tytul[30] = 0;
-            komunikat_ent(MY_MAX, X_L0,ATTR_A, "%s. Brak pamieci na notatnik. Bedzie tylko bierny. <ENT> ",
+            komunikat_ent(MY_MAX, X_L0,ATTR_A, L_WEWY_REP_NO_MEM_NOTEPAD,
                           R->tytul);
             if (zn != 0) R->tytul[30] = zn;
             R->uprawnienia = 0;
@@ -1064,7 +1064,7 @@ char* strukt_danych_raportu(struct reports* R, int* rozmiar_ob, int i)
                 int l = strlen(R->tytul), zn = 0;
                 if (l > 30) zn = R->tytul[30];
                 R->tytul[30] = 0;
-                komunikat(MY_MAX, X_L0,ATTR_A, "%s. Brak pamieci na notatnik. Bedzie tylko bierny. <ENT> ",
+                komunikat(MY_MAX, X_L0,ATTR_A, L_WEWY_REP_NO_MEM_NOTEPAD,
                           R->tytul);
                 if (zn != 0) R->tytul[30] = zn;
                 if ((R->free_mem & 0x01) == 1 && R->zapis != NULL)
@@ -1089,7 +1089,7 @@ char* strukt_danych_raportu(struct reports* R, int* rozmiar_ob, int i)
             int l = strlen(R->tytul), zn = 0;
             if (l > 30) zn = R->tytul[30];
             R->tytul[30] = 0;
-            komunikat(MY_MAX, X_L0,ATTR_A, "%s. Brak pamieci dla danych. <ENT> ",
+            komunikat(MY_MAX, X_L0,ATTR_A, L_WEWY_REP_NO_MEM_DATA,
                       R->tytul);
             zamknij_grafiki(R->kod_raportu);
             free_all_rep_mem(R);
@@ -1112,7 +1112,7 @@ char* strukt_danych_raportu(struct reports* R, int* rozmiar_ob, int i)
     }
     if (R->rozmiar_ob > 0 && R->rozmiar_ob != *rozmiar_ob)
     {
-        komunikat(MY_MAX, X_L0,ATTR_A, "%s. Struktura danych niezgodna z deklarowana. (%d %d) <ENT> ",
+        komunikat(MY_MAX, X_L0,ATTR_A, L_WEWY_REP_STRUCT_MISMATCH,
                   R->tytul, R->rozmiar_ob, *rozmiar_ob);
         if (R->zapis != NULL && (R->free_mem & 0x01) == 0x01)
         {
@@ -1146,21 +1146,21 @@ char* dane_raportowanego_rekordu(int (*def_blank)(int nr_ob, int ob_pocz,
     if (BL[nr_blank] == NULL)
     {
     P:
-        komunikat_ent(MY_MAX, X_L0,ATTR_A, " Otworz blankiet dla rekordu %d. <ENT> ", *nr_rekordu);
+        komunikat_ent(MY_MAX, X_L0,ATTR_A, L_WEWY_REP_OPEN_FORM_FOR_REC, *nr_rekordu);
         *nr_rekordu = -1;
         return NULL;
     }
     R = RAP[BL[nr_blank]->nr_raportu];
     if (R == NULL)
     {
-        komunikat_ent(MY_MAX, X_L0,ATTR_A, " Otworz raport %d dla rekordu %d. <ENT> ",
+        komunikat_ent(MY_MAX, X_L0,ATTR_A, L_WEWY_REP_OPEN_REP_FOR_REC,
                       BL[nr_blank]->nr_raportu, *nr_rekordu);
         *nr_rekordu = -1;
         return NULL;
     }
     if (R->def_blankiet != def_blank)
     {
-        komunikat_ent(MY_MAX, X_L0,ATTR_A, " Niezgodnosc funkcji generujacej %s. <ENT> ", R->tytul);
+        komunikat_ent(MY_MAX, X_L0,ATTR_A, L_WEWY_REP_GEN_MISMATCH, R->tytul);
         *nr_rekordu = -1;
         return NULL;
     }
@@ -1314,7 +1314,7 @@ void* calloc_rep_mem(long int size, int kod_raportu, int rekord, char* txt)
     }
     if (i == LRAP_BL)
     {
-        komunikat_ent(MY_MAX, X_L0,ATTR_A, " Brak raportu %d do alokacji bufora %s(%d) i=%d <Ent>    ",
+        komunikat_ent(MY_MAX, X_L0,ATTR_A, L_WEWY_REP_NO_REP_ALLOC,
                       kod_raportu, txt, size, i);
         if (znak != 0) txt[TXM] = znak;
         return NULL;
@@ -1323,7 +1323,7 @@ void* calloc_rep_mem(long int size, int kod_raportu, int rekord, char* txt)
     {
         if (strlen(txt) > 0)
         {
-            komunikat_ent(MY_MAX, X_L0,ATTR_A, " Niewlasciwy rozmiar=%d bufora %s dla raportu %d  <Ent>    ",
+            komunikat_ent(MY_MAX, X_L0,ATTR_A, L_WEWY_REP_BAD_BUF_SIZE,
                           size, txt, kod_raportu);
         }
         if (znak != 0) txt[TXM] = znak;
@@ -1333,7 +1333,7 @@ void* calloc_rep_mem(long int size, int kod_raportu, int rekord, char* txt)
     buf = (char*)Malloc(size + ds);
     if (buf == NULL)
     {
-        komunikat_ent(MY_MAX, X_L0,ATTR_A, " Brak pamieci na %s(%d) dla raportu %d (tot.siz=%d) <Ent> ",
+        komunikat_ent(MY_MAX, X_L0,ATTR_A, L_WEWY_REP_NO_MEM_BUF,
                       txt, size, kod_raportu, total_size);
         if (znak != 0) txt[TXM] = znak;
         return NULL;
@@ -1373,7 +1373,7 @@ struct lista* szukaj_adr_alloc(int kod_raportu, char* txt,
     }
     if (i == LRAP_BL)
     {
-        komunikat_ent(MY_MAX, X_L0,ATTR_A, " Brak raportu %d do %s %s <Ent>    ",
+        komunikat_ent(MY_MAX, X_L0,ATTR_A, L_WEWY_REP_NO_REP_FOR,
                       kod_raportu, co, txt);
         if (znak != 0) txt[TXM] = znak;
         return NULL;
@@ -1436,7 +1436,7 @@ void* realloc_rep_mem(void* adres, long int size, int kod_raportu,
     if (lp == NULL || liczba < 0) return adres;
     if (lp->adr_nast == NULL)
     {
-        komunikat_ent(MY_MAX, X_L0,ATTR_A, " Brak wskazanego adresu na liscie: %s(%d) dla rap.%d (tot.siz=%d) <Ent> ",
+        komunikat_ent(MY_MAX, X_L0,ATTR_A, L_WEWY_REP_ADDR_NOT_LISTED,
                       txt, size, kod_raportu, total_size);
         if (znak != 0) txt[TXM] = znak;
         return adres;
@@ -1451,7 +1451,7 @@ void* realloc_rep_mem(void* adres, long int size, int kod_raportu,
         total_size -= i;
         /* blok porzucony przez liste (nie zwolniony): nie liczymy go */
         lwmall--;
-        komunikat_ent(MY_MAX, X_L0,ATTR_A, " Brak pamieci na realok.%s(%d) dla rap.%d (tot.siz=%d) <Ent> ",
+        komunikat_ent(MY_MAX, X_L0,ATTR_A, L_WEWY_REP_NO_MEM_REALLOC,
                       txt, size, kod_raportu, total_size);
         if (znak != 0) txt[TXM] = znak;
         return NULL;
@@ -1490,7 +1490,7 @@ int Zapisz_raport(int kod_raportu)
     }
     if (i == LRAP_BL)
     {
-        komunikat_ent(MY_MAX, 0,ATTR_A, " Brak raportu %d do zapisu !!! Nacisnij <Ent> ", kod_raportu);
+        komunikat_ent(MY_MAX, 0,ATTR_A, L_WEWY_REP_NO_REP_SAVE, kod_raportu);
         return 0;
     }
     return zapis_raportu(R, poprz_dec, wymag_uprawn);
@@ -1505,7 +1505,7 @@ int zapis_raportu(struct reports* Rp, int poprz_dec, int wymag_uprawn)
     int lrek, ret = 0;
     if (Uprawn < 1 && wymag_uprawn > 0)
     {
-        komunikat_ent(MY_MAX, 0,ATTR_A, " Za niskie uprawnienia (Uprawn=%d) <Ent> ", Uprawn);
+        komunikat_ent(MY_MAX, 0,ATTR_A, L_WEWY_REP_LOW_PERMS, Uprawn);
         return 0;
     }
     if (poprz_dec < 0)
@@ -1526,7 +1526,7 @@ int zapis_raportu(struct reports* Rp, int poprz_dec, int wymag_uprawn)
         {
             if (poprz_dec == UNDO) return -1;
             {
-                komunikat_ent(MY_MAX, 0,ATTR_A, " Brak blankietu. Zastosuj fkcje: Zapisz_raport(kod_raportu,%d,%d); <Ent> ",
+                komunikat_ent(MY_MAX, 0,ATTR_A, L_WEWY_REP_NO_FORM_USE,
                               poprz_dec, wymag_uprawn);
                 return 0;
             }
@@ -1534,7 +1534,7 @@ int zapis_raportu(struct reports* Rp, int poprz_dec, int wymag_uprawn)
         nr_raportu = BL[nr_blank]->nr_raportu;
         if (nr_raportu < 0)
         {
-            komunikat_ent(MY_MAX, X_L0,ATTR_A, " Bledny numer raportu %d w blank.%d. <Ent> ",
+            komunikat_ent(MY_MAX, X_L0,ATTR_A, L_WEWY_REP_BAD_NUMBER,
                           nr_raportu, nr_blank);
             if (poprz_dec == UNDO) return -1;
             return 0;
@@ -1542,7 +1542,7 @@ int zapis_raportu(struct reports* Rp, int poprz_dec, int wymag_uprawn)
         R = RAP[nr_raportu];
         if (R == NULL)
         {
-            komunikat_ent(MY_MAX, X_L0,ATTR_A, " Brak raportu %d w blank.%d. <Ent> ",
+            komunikat_ent(MY_MAX, X_L0,ATTR_A, L_WEWY_REP_NOT_IN_FORM,
                           nr_raportu, nr_blank);
             if (poprz_dec == UNDO) return -1;
             return 0;
@@ -1550,7 +1550,7 @@ int zapis_raportu(struct reports* Rp, int poprz_dec, int wymag_uprawn)
     }
     if (R->zapis == NULL)
     {
-        komunikat_ent(MY_MAX, X_L0,ATTR_A, " Brak rejestracji zmian w raporcie %d, blank.%d. <Ent> ",
+        komunikat_ent(MY_MAX, X_L0,ATTR_A, L_WEWY_REP_NO_CHANGE_LOG,
                       nr_raportu, nr_blank);
         if (poprz_dec == UNDO) return -1;
         return 0;
