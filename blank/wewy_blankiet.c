@@ -1010,6 +1010,23 @@ int obsluga_wpisu(int dana, struct okno* Ok, int liczba, unsigned int attr_dat[]
     return znak;
 }
 
+/* Czy dana ok trzeba odswiezyc po zmianie danej okd: grupa albo wspolny
+   adres wartosci, granic lub tablicy objasnien. */
+static int zalezna_od(const struct okno* ok, const struct okno* okd)
+{
+    if (ok->typ == 'g' || ok->typ == 'G') return 1;
+    if (okd->typ <= 'a' && okd->typ != 'F') return 0; /* bez aktualizacji bo tablica */
+    if (okd->wartosc == ok->wmin_opcje) return 1;
+    if (okd->wartosc == ok->wmax) return 1;
+    if (okd->wartosc == ok->wartosc) return 1;
+    /* zabl.17.10.98    if(ok->typ !='w' && ok->typ !='W' && ok->typ!='o' && okd->typ!='F') continue; */
+    if ((float*)(ok->help[1]) == okd->wartosc) return 1;
+    if ((float*)(ok->help[2]) == okd->wartosc) return 1;
+    if ((int*)(ok->help[2]) == (int*)(okd->help[2])) return 1;
+    /*    if(ok->help[2])==(char *)okd->wartosc) goto DISP; */
+    return (float*)(ok->help[3]) == okd->wartosc;
+}
+
 void aktualiz_blank(int dana, int liczba, struct okno* okd,
                     unsigned int attr_dat[], unsigned int attr_o[],
                     unsigned int attrtx[], unsigned int attr_inf)
@@ -1025,18 +1042,7 @@ void aktualiz_blank(int dana, int liczba, struct okno* okd,
         if (no == liczba) no = 0;
         if (no == dana) break;
         ok = Ok + no;
-        if (ok->typ == 'g' || ok->typ == 'G') goto DISP;
-        if (okd->typ <= 'a' && okd->typ != 'F') continue; /* bez aktualizacji bo tablica */
-        if (okd->wartosc == ok->wmin_opcje) goto DISP;
-        if (okd->wartosc == ok->wmax) goto DISP;
-        if (okd->wartosc == ok->wartosc) goto DISP;
-        /* zabl.17.10.98    if(ok->typ !='w' && ok->typ !='W' && ok->typ!='o' && okd->typ!='F') continue; */
-        if ((float*)(ok->help[1]) == okd->wartosc) goto DISP;
-        if ((float*)(ok->help[2]) == okd->wartosc) goto DISP;
-        if ((int*)(ok->help[2]) == (int*)(okd->help[2])) goto DISP;
-        /*    if(ok->help[2])==(char *)okd->wartosc) goto DISP; */
-        if ((float*)(ok->help[3]) != okd->wartosc) continue;
-    DISP:
+        if (!zalezna_od(ok, okd)) continue;
         wp = 0;
         attr = attr_o[0];
         attr_d = attr_dat[0];
@@ -1050,12 +1056,47 @@ void aktualiz_blank(int dana, int liczba, struct okno* okd,
     }
 }
 
+/* Czy dana ok wskazuje obiekt p (wartosc, granice, tablice objasnien). */
+static int wskazuje(const struct okno* ok, const void* p)
+{
+    if (p == ok->wmin_opcje) return 1;
+    if (p == ok->wmax) return 1;
+    if (p == ok->wartosc) return 1;
+    /* zabl.17.10.98    if(ok->typ !='w' && ok->typ !='W' && ok->typ!='o' && okd->typ!='F') continue; */
+    if ((float*)(ok->help[1]) == p) return 1;
+    if ((float*)(ok->help[2]) == p) return 1;
+    /*    if(ok->help[2])==(char *)okd->wartosc) goto DISP; */
+    return (float*)(ok->help[3]) == p;
+}
+
+/* Animacja danej ok: odswiezenie, gdy nie jest zasloniety przez okno
+   (blok_anim, np. menu objasnien). Zwraca 1, gdy dana odswiezono. */
+static int animuj_dana(struct okno* ok)
+{
+    int wp = ok->Wpis, mod = ok->mod, yd = ok->yo + Y_0;
+    unsigned int attr, attr_d;
+    if (blok_anim->ym >= yd && blok_anim->yp <= yd && ok->xo + X_0 <= blok_anim->xm
+        && ok->xmax >= blok_anim->xp)
+        return 0; /* pod oknem */
+    attr = attr_o[mod];
+    attr_d = attr_dat[mod];
+    if (ok->ochrona > Uprawn)
+    {
+        attr = attr_inf;
+        wp = 2;
+    }
+    if (ok->blok_wpisu == 1) attr = attr_o[0];
+    /*			xd=x_akt; yd=y_akt; */
+    disp_dana(wp, ok->yo + Y_0, ok->xo + X_0, attr_d, attr, attrtx[mod], ok, 0, mod);
+    return 1;
+}
+
 void animuj_blank(int liczba, void* ptrs[])
 {
-    int no, wp, i = 0, y_shift = 0, xkursor, ykursor, yd, mod;
+    int no, i = 0, xkursor, ykursor, i0;
     int X_akt0, XX_max, Y_akt0, YY_max;
     struct okno *ok;
-    unsigned int attr, attr_d, attr_old;
+    unsigned int attr_old;
     if (nr_blank < 0) return;
     xkursor = m_wherex();
     ykursor = m_wherey();
@@ -1073,42 +1114,23 @@ void animuj_blank(int liczba, void* ptrs[])
         if (ok->wartosc == NULL) break;
         if (ok->Wpis == 1) continue; /* wlasnie jest wpis danej */
         if (abs(ok->Wpis) > 2) continue; /* wlasnie jest obsluga menu */
-        if (ok->typ == 'g' || ok->typ == 'G') goto DISP;
-        if (ok->typ == 'F') continue; /* bez aktualizacji bo tablica */
-        if (ok->typ == 's' || ok->typ == 'S') continue; /* bez aktualizacji bo tablica */
-        if (ok->typ == 'z' || ok->typ == 'Z') continue; /* bez aktualizacji bo tablica */
-        for (i = 0; i < liczba; i++)
+        i0 = 0;
+        if (ok->typ == 'g' || ok->typ == 'G') /* grupa: zawsze */
+        {
+            if (animuj_dana(ok)) continue;
+            i0 = i + 1; /* jak dawne "goto DISP" w petli po ptrs: dalej od i+1 */
+        }
+        else
+        {
+            if (ok->typ == 'F') continue; /* bez aktualizacji bo tablica */
+            if (ok->typ == 's' || ok->typ == 'S') continue; /* bez aktualizacji bo tablica */
+            if (ok->typ == 'z' || ok->typ == 'Z') continue; /* bez aktualizacji bo tablica */
+        }
+        for (i = i0; i < liczba; i++)
         {
             if (ptrs[i] == NULL) continue;
-            if (ptrs[i] == ok->wmin_opcje) goto DISP;
-            if (ptrs[i] == ok->wmax) goto DISP;
-            if (ptrs[i] == ok->wartosc) goto DISP;
-            /* zabl.17.10.98    if(ok->typ !='w' && ok->typ !='W' && ok->typ!='o' && okd->typ!='F') continue; */
-            if ((float*)(ok->help[1]) == ptrs[i]) goto DISP;
-            if ((float*)(ok->help[2]) == ptrs[i]) goto DISP;
-            /*    if(ok->help[2])==(char *)okd->wartosc) goto DISP; */
-            if ((float*)(ok->help[3]) != ptrs[i]) continue;
-        DISP:
-            wp = ok->Wpis;
-            mod = ok->mod;
-            yd = ok->yo + Y_0;
-            if (blok_anim->ym < yd) goto DD; /* ponizej ramki */
-            if (blok_anim->yp > yd) goto DD; /* powyzej ramki */
-            if (ok->xo + X_0 > blok_anim->xm) goto DD; /* po prawe str.ramki */
-            if (ok->xmax < blok_anim->xp) goto DD; /* po lewej str.ramki */
-            continue;
-        DD:
-            attr = attr_o[mod];
-            attr_d = attr_dat[mod];
-            if (ok->ochrona > Uprawn)
-            {
-                attr = attr_inf;
-                wp = 2;
-            }
-            if (ok->blok_wpisu == 1) attr = attr_o[0];
-            /*			xd=x_akt; yd=y_akt; */
-            disp_dana(wp, ok->yo + Y_0, ok->xo + X_0, attr_d, attr, attrtx[mod], ok, y_shift, mod);
-            break;
+            if (!wskazuje(ok, ptrs[i])) continue;
+            if (animuj_dana(ok)) break;
         }
     }
     /*	term_cur(yd,xd); */
