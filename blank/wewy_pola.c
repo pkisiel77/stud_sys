@@ -512,6 +512,136 @@ long int ustal_skok_adr(void* Rh, int nr, int skok, char* err)
 }
 
 
+/* Stale parametry okna okno_help() potrzebne do rysowania wiersza. */
+struct okno_help_ctx
+{
+    char typ;
+    int kmax, w_min, w_max, W_min, W_max, size, skok, size_helpu, dim, ind_size, xp, xm;
+    unsigned int attr;
+    char *tabl, *form_d, **help, *index_helpu, *zle;
+    void *R, *Rh;
+    char *f_nazwy, *f_ind, *fk_nazwy;
+};
+
+/* Opis pozycji (menu) po spacji za wartoscia. */
+static void pisz_opis_help(int y, char* menu, unsigned int attr, unsigned int att)
+{
+    term_type(y, m_wherex(), " ", 1, attr);
+    term_type(y, m_wherex(), menu, 0, att);
+}
+
+/* Wiersz y okna okno_help() dla pozycji i (att - atrybut wiersza).
+   Ustawia *x_kur (kolumna kursora) i dla FLOAT *xpf. Zwraca atrybut
+   dopelnienia wiersza do prawej krawedzi. */
+static unsigned int wiersz_okna_help(const struct okno_help_ctx* c, int i, int y,
+                                     unsigned int att, int* x_kur, int* xpf)
+{
+    unsigned int attr = c->attr;
+    int x, nr, k, ind;
+    char* menu;
+    nr = i + c->w_min;
+    term_type(y, c->xp, " ", 1, attr);
+    x = m_wherex();
+    if (i >= c->kmax) /* ostatni wiersz: <Esc> */
+    {
+        char koniec[8];
+        int dl = (int)sizeof("<Esc>") - 1;
+        if (dl + c->xp > c->xm - 1) dl = c->xm - c->xp - 1;
+        if (dl < 0) dl = 0;
+        snprintf(koniec, sizeof(koniec), "%.*s", dl, "<Esc>");
+        term_type(y, c->xp + 1, koniec, 0, att);
+        return attr;
+    }
+    *x_kur = x + c->size - 1;
+    if (c->tabl != NULL)
+    {
+        ind = nr;
+        if (c->f_ind != NULL) wydruk_indexu(y, c->xp + 1, att, attr, c->f_nazwy, c->f_ind, ind, c->fk_nazwy);
+        x = m_wherex();
+        if (c->f_ind != NULL) *x_kur = c->xp + strlen(c->f_nazwy) + c->ind_size;
+        else *x_kur = c->xp;
+        if (c->typ > ZNAK) /* liczby calkowite */
+            nr = *(int*)(c->tabl + ind * c->dim);
+        if (c->typ == FLOAT)
+        {
+            int xpp, kol;
+            float w;
+            for (kol = 0, xpp = x;;)
+            {
+                w = *(float*)((c->tabl + (c->w_max + 1) * c->dim * kol) + ind * c->dim);
+                if (c->form_d != NULL) term_printf(y, xpp, att, c->form_d, w);
+                kol++;
+                if (kol == c->size_helpu) break;
+                xpp = m_wherex();
+                term_type(y, xpp, " ", 1, attr);
+                xpp++;
+            }
+            *xpf = x;
+            return att;
+        }
+        if (c->typ == ZNAK) /* znaki */
+        {
+            nr = *(c->tabl + ind * c->dim);
+            term_type(y, x, (char*)&nr, 1, att);
+            if (c->help == NULL) return att;
+            menu = c->zle;
+            for (k = 0; k < c->skok; k++)
+            {
+                if (c->help[k][0] == nr)
+                {
+                    menu = &c->help[k][2];
+                    break;
+                }
+            }
+            pisz_opis_help(y, menu, attr, att);
+            return att;
+        }
+    }
+    if (c->typ == GRUPA)
+    {
+        if (c->size > 0) term_printf(y, x, att, c->form_d, nr);
+        if (nr < c->W_min || nr > c->W_max)
+        {
+            if (c->size > 0) term_type(y, x + c->size, " ", 1, attr);
+            term_type(y, x + c->size + 1, c->zle, 0, att);
+        }
+        else
+        {
+            long int skok_sum;
+            int nrh = nr;
+            char err = 0;
+            if (c->size_helpu > 0)
+            {
+                skok_sum = ustal_skok_adr(c->Rh, nrh, c->size_helpu, &err);
+                if (err == 0)
+                    nrh = *(int*)((unsigned long int)c->index_helpu + skok_sum);
+            }
+            /* dla grupy posredn. size_helu>0      */
+            if (err > 0) term_type(y, x + c->size + 1, c->zle, 0, att);
+            else { disp_help(y, x + c->size, attr, att, nrh, c->skok, c->R, c->help, c->xm - 1); }
+        }
+        return att;
+    }
+    menu = c->zle;
+    if (c->typ == INT)
+    {
+        if (c->form_d != NULL) term_printf(y, x, att, c->form_d, nr);
+        if (c->help != NULL && nr < c->skok) menu = c->help[nr];
+    }
+    if (c->typ == ZNAK)
+    {
+        if (nr < c->skok && c->help != NULL)
+        {
+            term_type(y, x, &c->help[nr][0], 1, att);
+            menu = &c->help[nr][2];
+        }
+        else term_type(y, x, " ", 1, att);
+    }
+    if (c->help != NULL) pisz_opis_help(y, menu, attr, att);
+    return att;
+}
+
+/* ------------------------------------------------------------------- */
 int okno_help(int Yp, int Xp, int Xm, unsigned int attr, unsigned int attr_o,
               char typ, int w_min, int w_max, int W_min, int W_max,
               char* index_helpu, int size_helpu, int size, int skok,
@@ -519,15 +649,14 @@ int okno_help(int Yp, int Xp, int Xm, unsigned int attr, unsigned int attr_o,
               char* f_nazwy, char* f_ind, char* fk_nazwy)
 {
     unsigned int att;
-    int k_inv, i, id, y, l_linii, k, tx_size, ret, ip, kmax, nr, k_ost, nrh;
-    int xp, xpf = 0, xm, yp, ym, yd, Ym, y_kur = 0, x_kur = 0, n, ik, x, ind, ip_old, ind_size;
-    char znak, **buf, *koniec = "<Esc>", form_dat[24], *form_d, *menu, *zle, jest;
+    int k_inv, i, id, y, l_linii, k, tx_size, ret, ip, kmax, k_ost;
+    int xp, xpf = 0, xm, yp, ym, yd, Ym, y_kur = 0, x_kur = 0, n, ik, x, ip_old, ind_size;
+    char **buf, form_dat[24], *form_d, jest;
     int dl_tyt = 0, opcja0 = 0;
-    float w, *wart = NULL;
-    char err = 0;
+    float *wart = NULL;
     struct dane_wpisu* dw;
+    struct okno_help_ctx c;
     dw = (struct dane_wpisu*)index_helpu;
-    zle = " ??? ";
     switch (typ)
     {
     case 'f': typ = FLOAT;
@@ -637,6 +766,30 @@ int okno_help(int Yp, int Xp, int Xm, unsigned int attr, unsigned int attr_o,
             else opcja0 = 0;
         }
     }
+    c.typ = typ;
+    c.kmax = kmax;
+    c.w_min = w_min;
+    c.w_max = w_max;
+    c.W_min = W_min;
+    c.W_max = W_max;
+    c.size = size;
+    c.skok = skok;
+    c.size_helpu = size_helpu;
+    c.dim = dim;
+    c.ind_size = ind_size;
+    c.xp = xp;
+    c.xm = xm;
+    c.attr = attr;
+    c.tabl = tabl;
+    c.form_d = form_d;
+    c.help = help;
+    c.index_helpu = index_helpu;
+    c.zle = " ??? ";
+    c.R = R;
+    c.Rh = Rh;
+    c.f_nazwy = f_nazwy;
+    c.f_ind = f_ind;
+    c.fk_nazwy = fk_nazwy;
     ip = 0;
     k_inv = ip;
     ip_old = -1;
@@ -646,26 +799,32 @@ int okno_help(int Yp, int Xp, int Xm, unsigned int attr, unsigned int attr_o,
     id = ip;
     do
     {
+        /* rysowanie: cale okno; po ruchu w obrebie okna tylko poprzednia
+           (k_ost) i nowa (k_inv) pozycja */
         ik = ip + l_linii;
         y = yp;
         for (i = ip; (i <= ik) || (jest != 0); i++, y++)
         {
             if (ip == ip_old)
             {
-                switch (jest)
+                if (jest == 2)
                 {
-                case 0: i = k_ost;
+                    jest = 0;
+                    break;
+                }
+                if (jest == 0)
+                {
+                    i = k_ost;
                     y = yp + i - ip;
                     jest = 1;
-                    break;
-                case 1: i = k_inv;
+                }
+                else
+                {
+                    i = k_inv;
                     y = yp + i - ip;
                     jest = 2;
                     yd = y;
                     id = i;
-                    break;
-                case 2: jest = 0;
-                    goto W;
                 }
             }
             att = attr;
@@ -674,201 +833,79 @@ int okno_help(int Yp, int Xp, int Xm, unsigned int attr, unsigned int attr_o,
                 att = attr_o;
                 y_kur = y;
             }
-            nr = i + w_min;
-            term_type(y, xp, " ", 1, attr);
-            x = m_wherex();
-            if (i < kmax)
-            {
-                x_kur = x + size - 1;
-                if (tabl != NULL)
-                {
-                    ind = nr;
-                    if (f_ind != NULL) wydruk_indexu(y, xp + 1, att, attr, f_nazwy, f_ind, ind, fk_nazwy);
-                    x = m_wherex();
-                    if (f_ind != NULL) x_kur = xp + strlen(f_nazwy) + ind_size;
-                    else x_kur = xp;
-                    if (typ > ZNAK) /* liczby calkowite */
-                        nr = *(int*)(tabl + ind * dim);
-                    if (typ == FLOAT)
-                    {
-                        int xpp, kol;
-                        for (kol = 0, xpp = x;;)
-                        {
-                            w = *(float*)((tabl + (w_max + 1) * dim * kol) + ind * dim);
-                            if (form_d != NULL) term_printf(y, xpp, att, form_d, w);
-                            kol++;
-                            if (kol == size_helpu) break;
-                            xpp = m_wherex();
-                            term_type(y, xpp, " ", 1, attr);
-                            xpp++;
-                        }
-                        xpf = x;
-                        goto R;
-                    }
-                    if (typ == ZNAK) /* znaki */
-                    {
-                        nr = *(tabl + ind * dim);
-                        term_type(y, x, (char*)&nr, 1, att);
-                        menu = zle;
-                        if (help != NULL)
-                        {
-                            for (k = 0; k < skok; k++)
-                            {
-                                if (help[k][0] == nr)
-                                {
-                                    menu = &help[k][2];
-                                    break;
-                                }
-                            }
-                            goto PISZ;
-                        }
-                        else goto R;
-                    }
-                }
-                if (typ == GRUPA)
-                {
-                    if (size > 0) term_printf(y, x, att, form_d, nr);
-                    if (nr < W_min || nr > W_max)
-                    {
-                        if (size > 0) term_type(y, x + size, " ", 1, attr);
-                        term_type(y, x + size + 1, zle, 0, att);
-                    }
-                    else
-                    {
-                        long int skok_sum;
-                        nrh = nr;
-                        err = 0;
-                        if (size_helpu > 0)
-                        {
-                            skok_sum = ustal_skok_adr(Rh, nrh, size_helpu, &err);
-                            if (err == 0)
-                                nrh = *(int*)((unsigned long int)index_helpu + skok_sum);
-                        }
-                        /* dla grupy posredn. size_helu>0      */
-                        if (err > 0) term_type(y, x + size + 1, zle, 0, att);
-                        else { disp_help(y, x + size, attr, att, nrh, skok, R, help, xm - 1); }
-                    }
-                    goto R;
-                }
-                menu = zle;
-                if (typ == INT)
-                {
-                    if (form_d != NULL) term_printf(y, x, att, form_d, nr);
-                    if (help != NULL && nr < skok) menu = help[nr];
-                }
-                if (typ == ZNAK)
-                {
-                    if (nr < skok && help != NULL)
-                    {
-                        term_type(y, x, &help[nr][0], 1, att);
-                        menu = &help[nr][2];
-                    }
-                    else term_type(y, x, " ", 1, att);
-                }
-                if (help != NULL)
-                PISZ:
-                    {
-                        term_type(y, m_wherex(), " ", 1, attr);
-                        term_type(y, m_wherex(), menu, 0, att);
-                    }
-            }
-            else /* i>=kmax */
-            {
-                znak = EOS;
-                k = strlen(koniec);
-                if (k + xp > xm - 1)
-                {
-                    znak = koniec[xm - xp - 1];
-                    koniec[xm - xp - 1] = EOS;
-                }
-                term_type(y, xp + 1, koniec, 0, att);
-                if (znak != EOS) koniec[xm - xp - 1] = znak;
-                att = attr;
-            }
-        R:
+            att = wiersz_okna_help(&c, i, y, att, &x_kur, &xpf);
             for (x = m_wherex(); x < xm; x++) term_type(y, x, " ", 1, att);
             term_type(y, x, " ", 1, attr);
         }
-    W:
         ip_old = ip;
-        ind = k_inv + w_min;
         id = k_inv;
-        do
-        P:
+        for (;;) /* klawisze: do zmiany pozycji, wyboru (CR) albo Esc */
+        {
+            term_cur(y_kur, x_kur);
+            k_ost = k_inv;
+            term_flush();
+            ret = GET_char();
+            ret = ret & 0x00ff; /*printf("\n znak=%d",ret); */
+            if (ret == NLCR) ret = CR/*Get_Char()*/;
+            if (ret == CR && k_inv == kmax) ret = Esc;
+            if (ret == Esc) break;
+            if (ret == CR && (typ != FLOAT || dw == NULL)) break;
+            if (ret == BS) k_inv--; /*if(k_inv<0) k_inv=0;*/
+            else
             {
-                term_cur(y_kur, x_kur);
-                k_ost = k_inv;
-                term_flush();
-                ret = GET_char();
-                ret = ret & 0x00ff; /*printf("\n znak=%d",ret); */
+                if (ret == CR) /* FLOAT: wpis wiersza tablicy, potem w dol */
+                {
+                    int kol, index;
+                    index = id + w_min;
+                    for (kol = size_helpu - 1; kol >= 0; kol--)
+                    {
+                        wart = (float*)((tabl + (w_max + 1) * dim * kol) + index * dim);
+                        dw->wartn[kol] = *wart;
+                    }
+                    if (dw->iobl == 0)
+                        snprintf(dw->bufor, 10 * sizeof(char), dw->format, *wart);
+                    else dw->bufor[0] = EOS;
+                    wpisanie_danych_fl(dw->x0, xpf, yd, dw->xmax, xm, 0,
+                                       dw->dltn, dw->poz_wart_abs, dw->dlh_ogr, &dw->format,
+                                       dw->format_bazy, dw->format_tx, dw->form,
+                                       dw->format_wyn, dw->help_ogr, dw->format_ogr, dw->text,
+                                       dw->zakres, dw->zakr_abs, dw->bufor, dw->taknie,
+                                       attr_o, attr, dw->iobl, size_helpu, size, dim, w_max,
+                                       index, tabl, wart, dw->wartn, dw->baza, dw->w_min,
+                                       dw->w_max, dw->abs_min, dw->abs_max);
+                    ret = DOWN;
+                }
+                else if (ret == SPEC)
+                {
+                    ret = GETchar();
+                    ret = ret & 0x00ff;
+                }
+                else continue;
                 switch (ret)
                 {
-                case NLCR: ret = CR/*Get_Char()*/; /* fall through */
-                case CR:
-                    if (k_inv == kmax) ret = Esc;
-                    else
-                    {
-                        if (typ == FLOAT && dw != NULL)
-                        {
-                            int kol, index;
-                            index = id + w_min;
-                            for (kol = size_helpu - 1; kol >= 0; kol--)
-                            {
-                                wart = (float*)((tabl + (w_max + 1) * dim * kol) + index * dim);
-                                dw->wartn[kol] = *wart;
-                            }
-                            if (dw->iobl == 0)
-                                snprintf(dw->bufor, 10 * sizeof(char), dw->format, *wart);
-                            else dw->bufor[0] = EOS;
-                            wpisanie_danych_fl(dw->x0, xpf, yd, dw->xmax, xm, 0,
-                                               dw->dltn, dw->poz_wart_abs, dw->dlh_ogr, &dw->format,
-                                               dw->format_bazy, dw->format_tx, dw->form,
-                                               dw->format_wyn, dw->help_ogr, dw->format_ogr, dw->text,
-                                               dw->zakres, dw->zakr_abs, dw->bufor, dw->taknie,
-                                               attr_o, attr, dw->iobl, size_helpu, size, dim, w_max,
-                                               index, tabl, wart, dw->wartn, dw->baza, dw->w_min,
-                                               dw->w_max, dw->abs_min, dw->abs_max);
-                            ret = DOWN;
-                            goto SW;
-                        };
-                    }
-                    goto D;
-                case Esc: ret = Esc;
-                    goto D;
-                case BS: k_inv--; /*if(k_inv<0) k_inv=0;*/
+                case Home: k_inv = 0;
                     break;
-                case SPEC:
-                    ret = GETchar();
-                    znak = znak & 0x00ff; /*  printf(" drugi=%d",ret); */
-                SW:
-                    switch (ret)
-                    {
-                    case Home: k_inv = 0;
-                        break;
-                    case End: k_inv = kmax;
-                        break;
-                    case PgUp: k_inv -= 5;
-                        break;
-                    case PgDn: k_inv += 5;
-                        break;
-                    case LEFT:
-                    case UP: k_inv--;
-                        break;
-                    case FFR:
-                    case DOWN: k_inv++;
-                        break;
-                    default: goto P;
-                    }
+                case End: k_inv = kmax;
                     break;
-                default: goto P;
+                case PgUp: k_inv -= 5;
+                    break;
+                case PgDn: k_inv += 5;
+                    break;
+                case LEFT:
+                case UP: k_inv--;
+                    break;
+                case FFR:
+                case DOWN: k_inv++;
+                    break;
+                default: continue;
                 }
-                if (k_inv < 0) k_inv = 0;
-                if (k_inv > kmax) k_inv = kmax;
-                if (k_inv < ip) ip = k_inv;
-                if (k_inv > ik) ip += (k_inv - ik);
-            }while (k_inv == k_ost);
-    D:
-        continue;
+            }
+            if (k_inv < 0) k_inv = 0;
+            if (k_inv > kmax) k_inv = kmax;
+            if (k_inv < ip) ip = k_inv;
+            if (k_inv > ik) ip += (k_inv - ik);
+            if (k_inv != k_ost) break;
+        }
     }
     while (ret != Esc && ret != CR);
     if (ret == Esc) k_inv = -1;
@@ -1222,6 +1259,24 @@ char sprawdz_znak(char zn, char opcje[], int dlopt, char* sukces, int* iopt)
     return nznak;
 }
 
+/* Rozmiar elementu tablicy objasnien dla typu danej ('s'/'S' - wskaznik
+   na napis, typ zmieniany na 'S'); 0 dla nieznanego typu. */
+static int rozmiar_typu(int* typ)
+{
+    switch (*typ)
+    {
+    case 'S':
+    case 's': *typ = 'S';
+        return (int)sizeof(char*);
+    case 'f': return (int)sizeof(float);
+    case 'i':
+    case 'd': return (int)sizeof(int);
+    case 'e': return (int)sizeof(double);
+    case 'c': return (int)sizeof(char);
+    default: return 0;
+    }
+}
+
 /* =================================================================== */
 int disp_help(int y, int x, unsigned int attrtx, unsigned int attr,
               int ind, int Skok, void* R, char* help[], int max_x)
@@ -1298,23 +1353,8 @@ int disp_help(int y, int x, unsigned int attrtx, unsigned int attr,
         /* ----- Dodano 19.08.1998 ----------------------------------------- */
         if (Skok <= 0) /* menu z tablic param.objasniajacych */
         {
-            switch (typ)
-            {
-            case 'S':
-            case 's': skok = ind * sizeof(char*);
-                typ = 'S';
-                break;
-            case 'f': skok = ind * sizeof(float);
-                break;
-            case 'i':
-            case 'd': skok = ind * sizeof(int);
-                break;
-            case 'e': skok = ind * sizeof(double);
-                break;
-            case 'c': skok = ind * sizeof(char);
-                break;
-            default: break;
-            }
+            int r = rozmiar_typu(&typ);
+            if (r > 0) skok = ind * r;
         }
         shift = skok;
         if (dana == NULL) shift = -1; /* wskazywany obiekt do prezent. nie istnieje */
@@ -1383,23 +1423,8 @@ int disp_help(int y, int x, unsigned int attrtx, unsigned int attr,
             if (shift < 0 || shift >= l_opcji) shift = -1; /* zly wskaznik */
             else /* poprawny wskaznik */
             {
-                switch (typ)
-                {
-                case 'S':
-                case 's': shift = shift * sizeof(char*);
-                    typ = 'S';
-                    break;
-                case 'f': shift = shift * sizeof(float);
-                    break;
-                case 'i':
-                case 'd': shift = shift * sizeof(int);
-                    break;
-                case 'e': shift = shift * sizeof(double);
-                    break;
-                case 'c': shift = shift * sizeof(char);
-                    break;
-                default: break;
-                }
+                int r = rozmiar_typu(&typ);
+                if (r > 0) shift = shift * r;
             }
         }
         else

@@ -6,77 +6,14 @@
 
 /* ===================== Tu zaczyna sie plik wewy4.c ============= */
 
-/*   ================================================================ */
-int rap_blank(char* tytul, signed char* kod_raportu, int* nr_rekordu)
+/* Rozmieszczenie i pierwsze wyswietlenie l_danych danych blankietu
+   (attr_d - atrybut danych). Zwraca liczbe rozmieszczonych danych albo -1
+   po bledzie disp_dana(). */
+static int rozmiesc_dane(int l_danych, unsigned int attr_d)
 {
-    int no, y, x, yp, xp, ret, wp, l_oblig = 0, dana = 0, znak, d0, y_shift;
-    struct okno* ok;
-    signed char nr_raportu;
-    int rozmiar_ob, l_danych, ypocz;
-    char x_tyt = 0, y_tyt, *d_oryg = NULL, *d_rek = NULL, *zmiany;
-    static int wpisano = 0;
-    unsigned int attr, tlo, attr_ok, attr_wp;
-    unsigned int text_a, attr_h, attr_d;
-    if (nr_blank < 0 || BL[nr_blank] == NULL || Ok == NULL)
-    {
-        komunikat_ent(MY_MAX, X_L0,ATTR_A, L_WEWY_BL_NOT_OPEN, nr_blank);
-        return -1;
-    }
-    liczba_danych = BL[nr_blank]->liczba_danych;
-    l_danych = liczba_danych;
-    if (l_danych == 0)
-    {
-        komunikat_ent(5, 1,ATTR_A, L_WEWY_BL_NO_DATA, nr_blank);
-        return -1 /*zamknij_blankiet()*/;
-    }
-    /*  nr_danej=0; */
-    ABORT = 0;
-    BLAD = 0;
-    Kolory(Akt_Kolor, &text_a, &tlo, &attr_d, &attr_ok, &attr_wp, &attr_inf, &attr_h);
-    y_tyt = Y_0 - 1;
-    if (BL[nr_blank]->ramka == 1)
-    {
-        Okno(Y_0 - 1, X_0 - 1, Y_maxBlank + 1, X_maxBlank + 1, text_a | tlo);
-        maluj_ramke(Y_0 - 1, X_0 - 1, Y_maxBlank + 1, X_maxBlank + 1, text_a | tlo);
-        y_tyt = Y_0 - 1;
-    }
-    else { if (tytul != NULL && strlen(tytul) > 0 && y_tyt == Y_0) Y_0++; }
-    if (tytul != NULL) x_tyt = X_0 + (X_maxBlank - X_0 - strlen(tytul) - 2) / 2;
-    term_flush();
-    tlo = tlo & (~TERM_FLUSH);
-    attr_ok = attr_ok & (~TERM_FLUSH);
-    attr_wp = attr_wp & (~TERM_FLUSH);
-    attr_d = attr_d & (~TERM_FLUSH);
-    attr_inf = attr_inf & (~TERM_FLUSH);
-    text_a = text_a & (~TERM_FLUSH);
-    attr_o[0] = attr_ok;
-    attr_o[1] = attr_o[0];
-    attr_dat[0] = attr_d;
-    attr_dat[1] = attr_dat[0];
-    attr_dat[2] = attr_dat[0];
-    attr_o[2] = attr_wp; /*attr_d|TERM_MAGENTA_BG; */
-    attr_dat[2] = attr_o[2];
-    attrtx[0] = text_a | tlo;
-    attrtx[1] = text_a | tlo | INVERSE;
-    attrtx[2] = attrtx[1];
-    /* ------------------------------------------------------------------ */
-    if (BL[nr_blank]->rek_danych_blank >= 0)
-        term_printf(y_tyt, x_tyt, attr_o[1], "%s %d ", tytul, BL[nr_blank]->rek_danych_blank);
-    else term_printf(y_tyt, x_tyt, attrtx[1], "%s", tytul);
-    Okno(Y_0, X_0, Y_maxBlank, X_maxBlank, text_a | tlo);
-    clr_Okno();
-    /* -------------------------------------------------------------------
-         wp=0 - prezentacja danych poczatkowych
-                        (text czarny, ?? na koncu i zielone okno)
-         wp=1 - wpis wartosci w oknie (tekst INVERSE i okno MAGENTA, ?? na koncu)
-         wp=2 - prezentacja danej po wpisie (text czarny, okno zielone, bez ?? )
-         ------------------------------------------------------------------- */
-    /*  wpisano=0; */
-    ypocz = m_wherey();
-    wp = 0;
-    ok = Ok;
-    ret = 0;
-    l_oblig = 0; /* wyswietlenie calego blankietu */
+    int no, y, x, yp, xp, ret, wp, y_shift;
+    unsigned int attr;
+    struct okno* ok = Ok;
     ret = X_0; /* -1;bylo do grudn.97 */
     m_gotoxy(X_0, Y_0);
     y_shift = 0;
@@ -159,7 +96,6 @@ int rap_blank(char* tytul, signed char* kod_raportu, int* nr_rekordu)
         while (ret <= 0);
         setcursor(cursor); //term_cur(y_cursor, x_cursor);
         if (l_danych == no) break;
-        if (ok->obowiazk == 1 && ok->ochrona <= Uprawn) l_oblig++;
         ok->yo = y - Y_0;
         ok->xo = x - X_0;
         ok->xmax = ret;
@@ -172,6 +108,170 @@ int rap_blank(char* tytul, signed char* kod_raportu, int* nr_rekordu)
         }
         /*fprintf(mystderr, " no=%d y=%d form=%s;",no,ok->yo,ok->format); */
     }
+    return l_danych;
+}
+
+/* Okno po zmianach w rekordzie: <F2> - zapis, <q> - wyjscie bez zapisu,
+   <Esc> - wyjscie z anulowaniem zmian (po potwierdzeniu <t/n>), <Tab> -
+   powrot do edycji (wynik 0). Wynik 1: rap_blank() zwraca *wynik. */
+static int pytaj_o_zapis(int* wpisano, int l_oblig, char* d_rek, char* d_oryg,
+                         int rozmiar_ob, char* zmiany, int ypocz,
+                         unsigned int attr_h, int* wynik)
+{
+    int znak, ret;
+    /* ----------------- cos zostalo wpisane ---------------------------- */
+    term_type(MY_MAX, X_L0,
+              L_WEWY_HELP_SAVE_BAR, 0, attr_h);
+    do
+    {
+        znak = GET_char();
+        znak = znak & 0x00ff;
+        if (znak == Esc) /* porzucenie blankietu, do menu   */
+        {
+            if ((*wpisano) >= ZAP_MIN)
+            {
+                term_type(MY_MAX, X_L0,
+                          L_WEWY_HELP_QUIT_NO_SAVE, 0,ATTR_A);
+                do
+                {
+                    znak = GET_char();
+                    znak = znak & 0x00ff;
+                }
+                while (znak != 't' && znak != 'n');
+                if (znak == 'n')
+                {
+                    znak = TAB;
+                    continue;
+                }
+                if (znak == 't')
+                {
+                    przepisz(d_rek, d_oryg, rozmiar_ob);
+                    *zmiany = 0;
+                    if ((*wpisano) > ZAP_MIN + 1) /* #### ???? ##### */
+                        { *wynik = FONT6; return 1; } /* zmieniono decyzje - powrot do poprzedniej */
+                    term_cur(ypocz, X_0);
+                    (*wpisano) = UNDO;
+                    { *wynik = UNDO; return 1; } /* wyswietlenie poprawionego raportu i wyjscie */
+                }
+            }
+            wyjscie(Ok, liczba_danych);
+            /* na zewnatrz mozna wejsc na inny rekord  */
+            { *wynik = Esc; return 1; } /* dalej bedzie bez F2 */
+        }
+        if (znak == 'q') /* wyjscie bez zapisu, ale bez anul.danych */
+        {
+            wyjscie(Ok, liczba_danych);
+            { *wynik = TAB; return 1; } /*Esc; / * bylo TAB */
+        }
+        if (znak == SPEC || znak == EOS)
+        {
+            znak = GETchar();
+            znak = znak & 0x00ff;
+            if (znak == SHIFT_TAB || znak == CTRL_TAB)
+            {
+                przelacz_potwierdzanie();
+                continue;
+            }
+            if (znak == FONT2 && (*wpisano) >= ZAP_MIN)
+            {
+                if (l_oblig == 0)
+                {
+                    wyjscie(Ok, liczba_danych);
+                    ret = zapis_raportu(NULL, 0, 0);
+                    if (ret < 0)
+                    {
+                        (*wpisano) = UNDO;
+                        { *wynik = UNDO; return 1; }
+                    }
+                    { *wynik = Esc; return 1; }
+                }
+                term_type(MY_MAX, X_L0,
+                          L_WEWY_HELP_FILL_MANDATORY, 0,
+                          ATTR_A);
+                znak = czekaj_na_klawisz();
+                znak = znak & 0x00ff;
+                if (znak == CR) znak = TAB; /* powrot do edycji */
+                if (znak == 'q')
+                {
+                    wyjscie(Ok, liczba_danych);
+                    { *wynik = TAB; return 1; }
+                }
+            }
+        }
+    }
+    while (znak != TAB); /* TAB - powrot do tego samego raportu */
+    return 0;
+}
+
+/*   ================================================================ */
+int rap_blank(char* tytul, signed char* kod_raportu, int* nr_rekordu)
+{
+    int l_oblig = 0, dana = 0, znak, d0;
+    struct okno* ok;
+    signed char nr_raportu;
+    int rozmiar_ob, l_danych, ypocz;
+    char x_tyt = 0, y_tyt, *d_oryg = NULL, *d_rek = NULL, *zmiany;
+    static int wpisano = 0;
+    unsigned int tlo, attr_ok, attr_wp;
+    unsigned int text_a, attr_h, attr_d;
+    if (nr_blank < 0 || BL[nr_blank] == NULL || Ok == NULL)
+    {
+        komunikat_ent(MY_MAX, X_L0,ATTR_A, L_WEWY_BL_NOT_OPEN, nr_blank);
+        return -1;
+    }
+    liczba_danych = BL[nr_blank]->liczba_danych;
+    l_danych = liczba_danych;
+    if (l_danych == 0)
+    {
+        komunikat_ent(5, 1,ATTR_A, L_WEWY_BL_NO_DATA, nr_blank);
+        return -1 /*zamknij_blankiet()*/;
+    }
+    /*  nr_danej=0; */
+    ABORT = 0;
+    BLAD = 0;
+    Kolory(Akt_Kolor, &text_a, &tlo, &attr_d, &attr_ok, &attr_wp, &attr_inf, &attr_h);
+    y_tyt = Y_0 - 1;
+    if (BL[nr_blank]->ramka == 1)
+    {
+        Okno(Y_0 - 1, X_0 - 1, Y_maxBlank + 1, X_maxBlank + 1, text_a | tlo);
+        maluj_ramke(Y_0 - 1, X_0 - 1, Y_maxBlank + 1, X_maxBlank + 1, text_a | tlo);
+        y_tyt = Y_0 - 1;
+    }
+    else { if (tytul != NULL && strlen(tytul) > 0 && y_tyt == Y_0) Y_0++; }
+    if (tytul != NULL) x_tyt = X_0 + (X_maxBlank - X_0 - strlen(tytul) - 2) / 2;
+    term_flush();
+    tlo = tlo & (~TERM_FLUSH);
+    attr_ok = attr_ok & (~TERM_FLUSH);
+    attr_wp = attr_wp & (~TERM_FLUSH);
+    attr_d = attr_d & (~TERM_FLUSH);
+    attr_inf = attr_inf & (~TERM_FLUSH);
+    text_a = text_a & (~TERM_FLUSH);
+    attr_o[0] = attr_ok;
+    attr_o[1] = attr_o[0];
+    attr_dat[0] = attr_d;
+    attr_dat[1] = attr_dat[0];
+    attr_dat[2] = attr_dat[0];
+    attr_o[2] = attr_wp; /*attr_d|TERM_MAGENTA_BG; */
+    attr_dat[2] = attr_o[2];
+    attrtx[0] = text_a | tlo;
+    attrtx[1] = text_a | tlo | INVERSE;
+    attrtx[2] = attrtx[1];
+    /* ------------------------------------------------------------------ */
+    if (BL[nr_blank]->rek_danych_blank >= 0)
+        term_printf(y_tyt, x_tyt, attr_o[1], "%s %d ", tytul, BL[nr_blank]->rek_danych_blank);
+    else term_printf(y_tyt, x_tyt, attrtx[1], "%s", tytul);
+    Okno(Y_0, X_0, Y_maxBlank, X_maxBlank, text_a | tlo);
+    clr_Okno();
+    /* -------------------------------------------------------------------
+         wp=0 - prezentacja danych poczatkowych
+                        (text czarny, ?? na koncu i zielone okno)
+         wp=1 - wpis wartosci w oknie (tekst INVERSE i okno MAGENTA, ?? na koncu)
+         wp=2 - prezentacja danej po wpisie (text czarny, okno zielone, bez ?? )
+         ------------------------------------------------------------------- */
+    /*  wpisano=0; */
+    ypocz = m_wherey();
+    l_danych = rozmiesc_dane(l_danych, attr_d);
+    if (l_danych < 0) return -1;
     if (wpisano == UNDO) /* Po anulowaniu zmian  */
     {
         wyjscie(Ok, liczba_danych);
@@ -214,7 +314,6 @@ int rap_blank(char* tytul, signed char* kod_raportu, int* nr_rekordu)
         static char zmiany_dummy = 0;
         zmiany = &zmiany_dummy;
     }
-    wp = 0;
     nr_danej = dana;
     for (;;) /* obsluga raportu az do wyjscia */
     {
@@ -232,11 +331,7 @@ int rap_blank(char* tytul, signed char* kod_raportu, int* nr_rekordu)
         *nr_rekordu = BL[nr_blank]->nr_rekordu;
         if (wpisano < (*zmiany)) wpisano = (*zmiany); /* odtwarzamy stare zapisy */
         else *zmiany = wpisano; /* notujemy, ze byly zmiany w rekordzie */
-        if (blokada_zapisu != ZAPIS_DOWOLNY)
-        {
-            ret = Esc;
-            wpisano = 0;
-        }
+        if (blokada_zapisu != ZAPIS_DOWOLNY) wpisano = 0;
         if (znak == FONT1)
         {
             if ((Ok + dana)->proxy == 0)
@@ -255,87 +350,12 @@ int rap_blank(char* tytul, signed char* kod_raportu, int* nr_rekordu)
             wyjscie(Ok, liczba_danych);
             return znak; /* bylo ret */
         }
-        /* ----------------- cos zostalo wpisane ---------------------------- */
-        term_type(MY_MAX, X_L0,
-                  L_WEWY_HELP_SAVE_BAR, 0, attr_h);
-        do
         {
-            znak = GET_char();
-            znak = znak & 0x00ff;
-            if (znak == Esc) /* porzucenie blankietu, do menu   */
-            {
-                if (wpisano >= ZAP_MIN)
-                {
-                    term_type(MY_MAX, X_L0,
-                              L_WEWY_HELP_QUIT_NO_SAVE, 0,ATTR_A);
-                    do
-                    {
-                        znak = GET_char();
-                        znak = znak & 0x00ff;
-                    }
-                    while (znak != 't' && znak != 'n');
-                    if (znak == 'n')
-                    {
-                        znak = TAB;
-                        continue;
-                    }
-                    if (znak == 't')
-                    {
-                        przepisz(d_rek, d_oryg, rozmiar_ob);
-                        *zmiany = 0;
-                        if (wpisano > ZAP_MIN + 1) /* #### ???? ##### */
-                            return FONT6; /* zmieniono decyzje - powrot do poprzedniej */
-                        term_cur(ypocz, X_0);
-                        wpisano = UNDO;
-                        return UNDO; /* wyswietlenie poprawionego raportu i wyjscie */
-                    }
-                }
-                wyjscie(Ok, liczba_danych);
-                /* na zewnatrz mozna wejsc na inny rekord  */
-                return Esc; /* dalej bedzie bez F2 */
-            }
-            if (znak == 'q') /* wyjscie bez zapisu, ale bez anul.danych */
-            {
-                wyjscie(Ok, liczba_danych);
-                return TAB; /*Esc; / * bylo TAB */
-            }
-            if (znak == SPEC || znak == EOS)
-            {
-                znak = GETchar();
-                znak = znak & 0x00ff;
-                if (znak == SHIFT_TAB || znak == CTRL_TAB)
-                {
-                    przelacz_potwierdzanie();
-                    continue;
-                }
-                if (znak == FONT2 && wpisano >= ZAP_MIN)
-                {
-                    if (l_oblig == 0)
-                    {
-                        wyjscie(Ok, liczba_danych);
-                        ret = zapis_raportu(NULL, 0, 0);
-                        if (ret < 0)
-                        {
-                            wpisano = UNDO;
-                            return UNDO;
-                        }
-                        return Esc;
-                    }
-                    term_type(MY_MAX, X_L0,
-                              L_WEWY_HELP_FILL_MANDATORY, 0,
-                              ATTR_A);
-                    znak = czekaj_na_klawisz();
-                    znak = znak & 0x00ff;
-                    if (znak == CR) znak = TAB; /* powrot do edycji */
-                    if (znak == 'q')
-                    {
-                        wyjscie(Ok, liczba_danych);
-                        return TAB;
-                    }
-                }
-            }
+            int wynik;
+            if (pytaj_o_zapis(&wpisano, l_oblig, d_rek, d_oryg, rozmiar_ob, zmiany,
+                              ypocz, attr_h, &wynik))
+                return wynik;
         }
-        while (znak != TAB); /* TAB - powrot do tego samego raportu */
     } /* koniec raportu */
     /* ============= Interpretacja wyjsc: ===============================
        TAB   - zostalo cos do zapisania
@@ -616,13 +636,122 @@ void wysylka(int dana, int kod, float wartosc, int proxy)
     (void)proxy;
 };
 /* =================================================================== */
+/* Kod pomocy dla podswietlonej danej (bity: 1 - raport, 2 - menu,
+   4 - tablica; 14 i 16 - wykres) i znacznik tablicy (*Tabl). */
+static char ustal_help(const struct okno* ok, char* Tabl)
+{
+    char help = 0;
+    *Tabl = 0;
+    if (ok->typ == 'W' || ok->typ == 'F')
+    {
+        help = 4;
+        *Tabl = 1;
+        if (ok->proxy == 0) help = 14;
+    }
+    if ((ok->typ == 'o' || ok->typ == 'f' || ok->typ == 'd') && ok->proxy == 0) help = 16;
+    if (ok->typ == 'Z' || ok->typ == 'I' || ok->typ == 'G')
+    {
+        help = 4;
+        *Tabl = 1;
+        if (ok->prec > 0) help = 6;
+        else { if (ok->typ == 'G') help = 6; }
+    }
+    if (ok->prec > 0)
+    {
+        if (ok->typ == 's' || ok->typ == 'z' || ok->typ == 'i' || ok->typ == 'g')
+            help = 2;
+    }
+    else { if (ok->typ == 'g') help = 2; }
+    if (ok->yo >= MYR_MAX) help = 0;
+    if ((ok->typ == 'i' || ok->typ == 'g') && ok->kod_anim >= 0) help += 1;
+    if ((ok->typ == 'I' || ok->typ == 'G') && ok->kod_anim >= 0) help += 1;
+    return help;
+}
+
+/* Pasek pomocy w ostatnim wierszu dla kodu help (ustal_help). */
+static void pasek_pomocy(char help, const struct okno* ok, unsigned int attr_h)
+{
+    char* lewy;
+    char* edycja = L_WEWY_HELP_EDIT_EXIT;
+    char* blok;
+    switch (help)
+    {
+    case 7: lewy = L_WEWY_HELP_7; blok = L_WEWY_HELP_7_END; break;
+    case 6: lewy = L_WEWY_HELP_6; blok = L_WEWY_HELP_EXIT_REPORT_1; break;
+    case 5: lewy = L_WEWY_HELP_5; blok = L_WEWY_HELP_EXIT_REPORT_1; break;
+    case 4: lewy = L_WEWY_HELP_4; blok = L_WEWY_HELP_EXIT_REPORT_2; break;
+    case 14: lewy = L_WEWY_HELP_14; blok = L_WEWY_HELP_EXIT_REPORT_2; break;
+    case 3: lewy = L_WEWY_HELP_3; blok = L_WEWY_HELP_EXIT_REPORT_3; break;
+    case 2: lewy = L_WEWY_HELP_2; blok = L_WEWY_HELP_EXIT_REPORT_2; break;
+    case 1: lewy = L_WEWY_HELP_1; blok = L_WEWY_HELP_EXIT_REPORT_2; break;
+    case 0:
+        lewy = L_WEWY_HELP_0; edycja = L_WEWY_HELP_EDIT_ITEM_EXIT; blok = L_WEWY_HELP_VIEW_EXIT_REPORT;
+        break;
+    case 16:
+        lewy = L_WEWY_HELP_16; edycja = L_WEWY_HELP_EDIT_ITEM_EXIT; blok = L_WEWY_HELP_VIEW_EXIT_REPORT;
+        break;
+    default: return;
+    }
+    term_printf(MY_MAX, X_L0, attr_h, lewy, 24, 25, 26, arrow);
+    term_type(MY_MAX, m_wherex(), ok->blok_wpisu == 0 ? edycja : blok, 0, attr_h);
+}
+
+/* Krok do sasiedniej danej (kierunek +1/-1) z zawijaniem, z pominieciem
+   danych chronionych (ochrona > Uprawn) nie blokowanych; stop na stara. */
+static int krok_danej(struct okno* Ok, int liczba, int nowa, int stara, int kierunek)
+{
+    struct okno* ok;
+    do
+    {
+        nowa += kierunek;
+        if (kierunek > 0) { if (nowa >= liczba) nowa -= liczba; }
+        else { if (nowa < 0) nowa = liczba + nowa; }
+        ok = Ok + nowa;
+    }
+    while (ok->ochrona > Uprawn && ok->blok_wpisu == 0 && nowa != stara);
+    return nowa;
+}
+
+/* Strzalka w dol/gore (kierunek +1/-1): pierwsza dostepna dana w innym
+   wierszu, potem w tym wierszu dana najblizsza w poziomie. */
+static int dana_w_wierszu(struct okno* Ok, int liczba, int nowa, int stara, int kierunek)
+{
+    struct okno* ok = Ok + nowa;
+    int yo = ok->yo, xo = ok->xo, x, ind;
+    do
+    {
+        nowa += kierunek;
+        if (kierunek > 0) { if (nowa >= liczba) nowa -= liczba; }
+        else { if (nowa < 0) nowa = liczba + nowa; }
+        ok = Ok + nowa;
+    }
+    while ((((ok->ochrona > Uprawn) && (ok->blok_wpisu == 0)) || (ok->yo == yo)) && (nowa != stara));
+    if (stara == nowa) return nowa;
+    yo = ok->yo;
+    x = abs(ok->xo - xo);
+    for (ind = nowa + kierunek; ind >= 0 && ind < liczba; ind += kierunek)
+    {
+        ok = Ok + ind;
+        if (ok->yo != yo) break;
+        if (ok->ochrona > Uprawn && ok->blok_wpisu == 0) continue;
+        if (abs(ok->xo - xo) < x)
+        {
+            x = abs(ok->xo - xo);
+            nowa = ind;
+        }
+        else break;
+    }
+    return nowa;
+}
+
+/* =================================================================== */
 int obsluga_wpisu(int dana, struct okno* Ok, int liczba, unsigned int attr_dat[],
                   unsigned int attr_o[], unsigned int attrtx[], unsigned int attr_h,
                   unsigned int attr_inf, int* loblig, signed char* raport,
                   int* wpisano)
 {
-    int znak, stara, nowa, ret, l_oblig, z_menu, x, yo, xo, ind, y_shift = 0;
-    char mod, help, Tabl = 0;
+    int znak, stara, nowa, ret, l_oblig, z_menu, y_shift = 0;
+    char mod, help, Tabl = 0, od_nowa = 0;
     signed char wp;
     struct okno* ok;
     /* -------------------------------------------------------------------
@@ -642,9 +771,8 @@ int obsluga_wpisu(int dana, struct okno* Ok, int liczba, unsigned int attr_dat[]
     znak = 0;
     wp = 0;
     help = 0;
-    do /* petla po mod (po zmianie danej) do nastepnej zmiany */
+    for (;;) /* petla po mod (po zmianie danej) do nastepnej zmiany */
     {
-    Q:
         ok = Ok + dana; /* ustawienie na pozycji dana */
         if (mod == 0)
         {
@@ -653,58 +781,50 @@ int obsluga_wpisu(int dana, struct okno* Ok, int liczba, unsigned int attr_dat[]
         }
         /*if(ok->typ=='F') fprintf(mystderr,"\nwp=%d %s ",wp,ok->format); */
         z_menu = 0;
-    P:
-        ret = disp_dana(wp, ok->yo + Y_0, ok->xo + X_0, attr_dat[(unsigned char)mod], attr_o[(unsigned char)mod], attrtx[(unsigned char)mod], ok, y_shift, mod);
-        if (wp < -2) wp = -wp;
-        if (ret == -1 && wp < 3) return ret;
-        if (wp == 1 || wp == -1 || (wp == 4 && wpisano_dana > 0))
+        for (;;) /* wyswietlenie (wpis) danej; powtarzane po wyborze z menu/tablicy */
         {
-            if (ret > 0 || z_menu > 0 || wpisano_dana > 0 || (ok->decyzja >= 0 && wp == 1 && ret >= 0))
+            ret = disp_dana(wp, ok->yo + Y_0, ok->xo + X_0, attr_dat[(unsigned char)mod], attr_o[(unsigned char)mod], attrtx[(unsigned char)mod], ok, y_shift, mod);
+            if (wp < -2) wp = -wp;
+            if (ret == -1 && wp < 3) return ret;
+            if (wp == 1 || wp == -1 || (wp == 4 && wpisano_dana > 0))
             {
-                ret += z_menu;
-                *wpisano = 1;
-                if (ok->ochrona > 0)
+                if (ret > 0 || z_menu > 0 || wpisano_dana > 0 || (ok->decyzja >= 0 && wp == 1 && ret >= 0))
                 {
-                    *wpisano = 2;
-                    if ((*wpisano) < ZAP_MIN) (*wpisano) = ZAP_MIN;
-                }
-                if (ok->decyzja >= 0)
-                {
-                    if (ok->ochrona > 0) *wpisano = 3;
-                    return FONT6;
+                    ret += z_menu;
+                    *wpisano = 1;
+                    if (ok->ochrona > 0)
+                    {
+                        *wpisano = 2;
+                        if ((*wpisano) < ZAP_MIN) (*wpisano) = ZAP_MIN;
+                    }
+                    if (ok->decyzja >= 0)
+                    {
+                        if (ok->ochrona > 0) *wpisano = 3;
+                        return FONT6;
+                    }
                 }
             }
-        }
-        if (wp == -2) wp = 0;
-        if (wp > 2)
-        {
-            if (ret >= 0)
+            if (wp == -2) wp = 0;
+            if (wp > 2 && ret >= 0) /* wybrano z menu/tablicy */
             {
-                term_printf(MY_MAX, X_L0, attr_h,
-                            L_WEWY_HELP_ENTRY,
-                            24, 25);
+                term_printf(MY_MAX, X_L0, attr_h, L_WEWY_HELP_ENTRY, 24, 25);
                 term_cur(MY_MAX, X_L0 + 1);
-                if (ok->blok_wpisu == 1)
-                {
-                    wp = 0;
-                    mod = 1;
-                    goto Q;
-                } /* ### dodane 22.01.98 */
-                else
+                if (ok->blok_wpisu != 1) /* wpis wybranej wartosci */
                 {
                     term_type(MY_MAX, X_L0 + 1, L_WEWY_DATA_ENTRY, 0, attr_o[2]);
                     wp = 1;
                     mod = 2;
                     z_menu = ret;
-                    goto P;
+                    continue;
                 }
             }
-            else
-            {
-                wp = 0;
-                mod = 1;
-                goto Q;
-            }
+            break;
+        }
+        if (wp > 2) /* bez wpisu: ponowne podswietlenie danej */
+        {
+            wp = 0;
+            mod = 1;
+            continue;
         }
         switch (mod)
         {
@@ -718,122 +838,20 @@ int obsluga_wpisu(int dana, struct okno* Ok, int liczba, unsigned int attr_dat[]
             stara = dana;
             BL[nr_blank]->nr_danej = dana;
             ok = Ok + dana;
-            Tabl = 0;
-            help = 0; /* help=: 1- raport; 2-menu; 4- tablica */
-            if (ok->typ == 'W' || ok->typ == 'F')
-            {
-                help = 4;
-                Tabl = 1;
-                if (ok->proxy == 0) help = 14;
-            }
-            if ((ok->typ == 'o' || ok->typ == 'f' || ok->typ == 'd') && ok->proxy == 0) help = 16;
-            if (ok->typ == 'Z' || ok->typ == 'I' || ok->typ == 'G')
-            {
-                help = 4;
-                Tabl = 1;
-                if (ok->prec > 0) help = 6;
-                else { if (ok->typ == 'G') help = 6; }
-            }
-            if (ok->prec > 0)
-            {
-                if (ok->typ == 's' || ok->typ == 'z' || ok->typ == 'i' || ok->typ == 'g')
-                    help = 2;
-            }
-            else { if (ok->typ == 'g') help = 2; }
-            if (ok->yo >= MYR_MAX) help = 0;
-            if ((ok->typ == 'i' || ok->typ == 'g') && ok->kod_anim >= 0) help += 1;
-            if ((ok->typ == 'I' || ok->typ == 'G') && ok->kod_anim >= 0) help += 1;
-            switch (help)
-            {
-            case 7: /* help= 1+2+4- raport+menu+tablica */
-                term_printf(MY_MAX, X_L0, attr_h,
-                            L_WEWY_HELP_7,
-                            24, 25, 26, arrow);
-                if (ok->blok_wpisu == 0) term_type(MY_MAX, m_wherex(), L_WEWY_HELP_EDIT_EXIT, 0, attr_h);
-                else term_type(MY_MAX, m_wherex(), L_WEWY_HELP_7_END, 0, attr_h);
-                break;
-            case 6: /* help= 2+4- menu+tablica */
-                term_printf(MY_MAX, X_L0, attr_h,
-                            L_WEWY_HELP_6,
-                            24, 25, 26, arrow);
-                if (ok->blok_wpisu == 0) term_type(MY_MAX, m_wherex(), L_WEWY_HELP_EDIT_EXIT, 0, attr_h);
-                else term_type(MY_MAX, m_wherex(), L_WEWY_HELP_EXIT_REPORT_1, 0, attr_h);
-
-                break;
-            case 5: /* help= 1+4- raport+tablica */
-                term_printf(MY_MAX, X_L0, attr_h,
-                            L_WEWY_HELP_5,
-                            24, 25, 26, arrow);
-                if (ok->blok_wpisu == 0) term_type(MY_MAX, m_wherex(), L_WEWY_HELP_EDIT_EXIT, 0, attr_h);
-                else term_type(MY_MAX, m_wherex(), L_WEWY_HELP_EXIT_REPORT_1, 0, attr_h);
-
-                break;
-            case 4: /* help= 4- tablica */
-                term_printf(MY_MAX, X_L0, attr_h,
-                            L_WEWY_HELP_4,
-                            24, 25, 26, arrow);
-                if (ok->blok_wpisu == 0) term_type(MY_MAX, m_wherex(), L_WEWY_HELP_EDIT_EXIT, 0, attr_h);
-                else term_type(MY_MAX, m_wherex(), L_WEWY_HELP_EXIT_REPORT_2, 0, attr_h);
-                break;
-            case 14: /* help= 14- tablica i grafika */
-                term_printf(MY_MAX, X_L0, attr_h,
-                            L_WEWY_HELP_14,
-                            24, 25, 26, arrow);
-                if (ok->blok_wpisu == 0) term_type(MY_MAX, m_wherex(), L_WEWY_HELP_EDIT_EXIT, 0, attr_h);
-                else term_type(MY_MAX, m_wherex(), L_WEWY_HELP_EXIT_REPORT_2, 0, attr_h);
-                break;
-            case 3:
-                term_printf(MY_MAX, X_L0, attr_h,
-                            L_WEWY_HELP_3,
-                            24, 25, 26, arrow);
-                if (ok->blok_wpisu == 0) term_type(MY_MAX, m_wherex(), L_WEWY_HELP_EDIT_EXIT, 0, attr_h);
-                else term_type(MY_MAX, m_wherex(), L_WEWY_HELP_EXIT_REPORT_3, 0, attr_h);
-                break;
-            case 2:
-                term_printf(MY_MAX, X_L0, attr_h,
-                            L_WEWY_HELP_2,
-                            24, 25, 26, arrow);
-                if (ok->blok_wpisu == 0) term_type(MY_MAX, m_wherex(), L_WEWY_HELP_EDIT_EXIT, 0, attr_h);
-                else term_type(MY_MAX, m_wherex(), L_WEWY_HELP_EXIT_REPORT_2, 0, attr_h);
-                break;
-            case 1:
-                term_printf(MY_MAX, X_L0, attr_h,
-                            L_WEWY_HELP_1,
-                            24, 25, 26, arrow);
-                if (ok->blok_wpisu == 0) term_type(MY_MAX, m_wherex(), L_WEWY_HELP_EDIT_EXIT, 0, attr_h);
-                else term_type(MY_MAX, m_wherex(), L_WEWY_HELP_EXIT_REPORT_2, 0, attr_h);
-                break;
-            case 0:
-                term_printf(MY_MAX, X_L0, attr_h, /*TERM_CYAN|INVERSE|TERM_FLUSH,*/
-                            L_WEWY_HELP_0,
-                            24, 25, 26, arrow);
-                if (ok->blok_wpisu == 0)
-                    term_type(MY_MAX, m_wherex(), L_WEWY_HELP_EDIT_ITEM_EXIT,
-                              0, attr_h);
-                else term_type(MY_MAX, m_wherex(), L_WEWY_HELP_VIEW_EXIT_REPORT, 0, attr_h);
-                break;
-            case 16:
-                term_printf(MY_MAX, X_L0, attr_h, /*TERM_CYAN|INVERSE|TERM_FLUSH,*/
-                            L_WEWY_HELP_16,
-                            24, 25, 26, arrow);
-                if (ok->blok_wpisu == 0)
-                    term_type(MY_MAX, m_wherex(), L_WEWY_HELP_EDIT_ITEM_EXIT,
-                              0, attr_h);
-                else term_type(MY_MAX, m_wherex(), L_WEWY_HELP_VIEW_EXIT_REPORT, 0, attr_h);
-            default: break;
-            }
+            help = ustal_help(ok, &Tabl); /* help=: 1- raport; 2-menu; 4- tablica */
+            pasek_pomocy(help, ok, attr_h);
             /* klawisze: <UP, DOWN, RIGHT, LEFT, HOME, END, CR, Esc, TAB>  */
             znak = 0;
             for (;;) /* czytanie znaku z klawiatury */
             {
+                char ruch = 0; /* 1 - przejscie do innej danej (nowa) */
                 znak = GET_char();
                 znak = znak & 0x00ff;
-                if (znak == Esc) /* porzucenie blankietu, do menu   */
+                if (znak == Esc || znak == TAB) /* odnowienie danej i wyjscie do menu */
                 {
                     mod = 0;
-                    wp = 0;
-                    if (ok->wpis == 1 || ok->blok_wpisu == 1) wp = 2;
-                    goto Q;
+                    od_nowa = 1;
+                    break;
                 }
                 if (znak == NLCR) znak = CR /*Get_Char()*/;
                 if (znak == CR) /* !!! wpis nowej wartosci */
@@ -863,187 +881,100 @@ int obsluga_wpisu(int dana, struct okno* Ok, int liczba, unsigned int attr_dat[]
                     term_type(MY_MAX, X_L0 + 1, L_WEWY_DATA_ENTRY, 0, attr_o[2]);
                     break;
                 }
-                if (znak == BS) goto W_LEWO;
-                if (znak == TAB)
+                if (znak == BS)
                 {
-                    mod = 0;
-                    wp = 0;
-                    if (ok->wpis == 1 || ok->blok_wpisu == 1) wp = 2;
-                    goto Q;
+                    nowa = krok_danej(Ok, liczba, nowa, stara, -1);
+                    ruch = 1;
                 }
-                if (znak == EOS || znak == SPEC)
+                else if (znak == EOS || znak == SPEC)
                 {
                     znak = GETchar();
                     znak = znak & 0x00ff;
-                    if (znak == SHIFT_TAB || znak == CTRL_TAB)
+                    ruch = 1;
+                    if (znak == SHIFT_TAB || znak == CTRL_TAB) przelacz_potwierdzanie();
+                    else if (znak == PgUp)
                     {
-                        przelacz_potwierdzanie();
-                        goto DALEJ;
-                    }
-                    if (znak == PgUp)
-                    {
-                        nowa -= 4;
                         znak = UP;
-                        goto W_LEWO;
+                        nowa = krok_danej(Ok, liczba, nowa - 4, stara, -1);
                     }
-                    if (znak == PgDn)
+                    else if (znak == PgDn)
                     {
-                        nowa += 4;
                         znak = DOWN;
-                        goto W_PRAWO;
+                        nowa = krok_danej(Ok, liczba, nowa + 4, stara, 1);
                     }
-                    if (znak == Home)
+                    else if (znak == Home)
                     {
-                        nowa = -1;
                         znak = DOWN;
-                        goto W_PRAWO;
+                        nowa = krok_danej(Ok, liczba, -1, stara, 1);
                     }
-                    if (znak == End)
+                    else if (znak == End)
                     {
-                        nowa = liczba;
                         znak = UP;
-                        goto W_LEWO;
+                        nowa = krok_danej(Ok, liczba, liczba, stara, -1);
                     }
-                    if (znak == DOWN)
+                    else if (znak == DOWN) nowa = dana_w_wierszu(Ok, liczba, nowa, stara, 1);
+                    else if (znak == FFR) nowa = krok_danej(Ok, liczba, nowa, stara, 1);
+                    else if (znak == UP) nowa = dana_w_wierszu(Ok, liczba, nowa, stara, -1);
+                    else if (znak == BBS) nowa = krok_danej(Ok, liczba, nowa, stara, -1);
+                    else
                     {
-                        ok = Ok + nowa;
-                        yo = ok->yo;
-                        xo = ok->xo; /* przechodz.do nast.linii */
-                        do
+                        ruch = 0;
+                        if (help > 0)
                         {
-                            nowa++;
-                            if (nowa >= liczba) nowa -= liczba;
-                            ok = Ok + nowa;
-                            /*fprintf(mystderr," nowa=%d stara=%d",nowa,stara); */
-                        }
-                        while ((((ok->ochrona > Uprawn) && (ok->blok_wpisu == 0)) || (ok->yo == yo)) && (nowa != stara));
-                        if (stara == nowa) break;
-                        yo = ok->yo;
-                        x = abs(ok->xo - xo);
-                        for (ind = nowa + 1; ind < liczba; ind++)
-                        {
-                            ok = Ok + ind;
-                            if (ok->yo != yo) break;
-                            if (ok->ochrona > Uprawn && ok->blok_wpisu == 0) continue;
-                            if (abs(ok->xo - xo) < x)
+                            if ((help & 0x01) == 1 && znak == FONT1)
                             {
-                                x = abs(ok->xo - xo);
-                                nowa = ind;
-                            }
-                            else break;
-                        }
-                        goto DALEJ;
-                    }
-                    if (znak == FFR)
-                    W_PRAWO:
-                        {
-                            do
-                            {
-                                nowa++;
-                                if (nowa >= liczba) nowa -= liczba;
-                                ok = Ok + nowa;
-                                /*fprintf(mystderr," nowa=%d stara=%d",nowa,stara); */
-                            }
-                            while (ok->ochrona > Uprawn && ok->blok_wpisu == 0 && nowa != stara);
-                            goto DALEJ;
-                        }
-                    if (znak == UP)
-                    {
-                        ok = Ok + nowa;
-                        yo = ok->yo;
-                        xo = ok->xo; /* przechodz.do nast.linii */
-                        do
-                        {
-                            nowa--;
-                            if (nowa < 0) nowa = liczba + nowa;
-                            ok = Ok + nowa;
-                            /*fprintf(mystderr," nowa=%d stara=%d",nowa,stara); */
-                        }
-                        while ((((ok->ochrona > Uprawn) && (ok->blok_wpisu == 0)) || (ok->yo == yo)) && (nowa != stara));
-                        if (stara == nowa) break;
-                        yo = ok->yo;
-                        x = abs(ok->xo - xo);
-                        for (ind = nowa - 1; ind >= 0; ind--)
-                        {
-                            ok = Ok + ind;
-                            if (ok->yo != yo) break;
-                            if (ok->ochrona > Uprawn && ok->blok_wpisu == 0) continue;
-                            if (abs(ok->xo - xo) < x)
-                            {
-                                x = abs(ok->xo - xo);
-                                nowa = ind;
-                            }
-                            else break;
-                        }
-                        goto DALEJ;
-                    }
-                    if (znak == BBS)
-                    {
-                    W_LEWO:
-                        do
-                        {
-                            nowa--;
-                            if (nowa < 0) nowa = liczba + nowa;
-                            ok = Ok + nowa;
-                            /*fprintf(mystderr," nowa=%d stara=%d",nowa,stara); */
-                        }
-                        while (ok->ochrona > Uprawn && ok->blok_wpisu == 0 && nowa != stara);
-                    DALEJ:
-                        if (nowa == stara) break; /* bylo continue; */
-                        mod = 0;
-                        dana = stara;
-                        wp = 0;
-                        if (ok->wpis == 1 || ok->blok_wpisu == 1) wp = 2;
-                        break;
-                    }
-                    if (help > 0)
-                    {
-                        if ((help & 0x01) == 1 && znak == FONT1)
-                        {
-                            *raport = ok->kod_anim;
-                            help = 0;
-                            BL[nr_blank]->nr_danej = dana;
-                            return FONT1;
-                        }
-                        if (help == 14 || help == 16) /* FONT1 dla grafiki gdy sa dane 'f' lub 'F' lub 'd' */
-                        {
-                            if ((ok->typ == 'f' || ok->typ == 'F' || ok->typ == 'd') && ok->proxy == 0 && znak == FONT1)
-                            {
+                                *raport = ok->kod_anim;
                                 help = 0;
                                 BL[nr_blank]->nr_danej = dana;
                                 return FONT1;
                             }
-                        }
-                        if ((help & 0x02) == 2 && (znak == FONT3 || znak == FONT1))
-                        {
-                            mod = 2;
-                            wp = 3;
-                            if (ok->blok_wpisu == 1) wp = -3;
-                            term_printf(MY_MAX, X_L0, attr_h,
-                                        L_WEWY_HELP_MENU_BAR,
-                                        24, 25, 26, arrow);
-                            term_printf(MY_MAX, X_L0 + 1, attr_o[2], L_WEWY_HELP_MENU_SHORT,
-                                        24, 25, 26, arrow);
-                        }
-                        if ((help & 0x04) == 4 && (znak == FONT4))
-                        {
-                            mod = 2;
-                            wp = 4; /* if(ok->blok_wpisu==1) wp=-4; ### */
-                            if (ok->blok_wpisu == 1) wp = 5; /* wpis w tabl.dodane 27.01.98 */
-                            term_printf(MY_MAX, X_L0, attr_h,
-                                        L_WEWY_HELP_TABLE_BAR,
-                                        24, 25, 26, arrow);
-                            if (ok->blok_wpisu == 1)
-                                term_type(MY_MAX, X_L0 + 1, L_WEWY_HELP_TABLE_VIEW, 0, attr_o[2]);
-                            else
-                                term_printf(MY_MAX, X_L0 + 1, attr_o[2], L_WEWY_HELP_TABLE_SHORT,
+                            if (help == 14 || help == 16) /* FONT1 dla grafiki gdy sa dane 'f' lub 'F' lub 'd' */
+                            {
+                                if ((ok->typ == 'f' || ok->typ == 'F' || ok->typ == 'd') && ok->proxy == 0 && znak == FONT1)
+                                {
+                                    help = 0;
+                                    BL[nr_blank]->nr_danej = dana;
+                                    return FONT1;
+                                }
+                            }
+                            if ((help & 0x02) == 2 && (znak == FONT3 || znak == FONT1))
+                            {
+                                mod = 2;
+                                wp = 3;
+                                if (ok->blok_wpisu == 1) wp = -3;
+                                term_printf(MY_MAX, X_L0, attr_h,
+                                            L_WEWY_HELP_MENU_BAR,
                                             24, 25, 26, arrow);
-                        }
-                        znak = CR;
-                        help = 0;
-                        break;
-                    } /* koniec helpow */
+                                term_printf(MY_MAX, X_L0 + 1, attr_o[2], L_WEWY_HELP_MENU_SHORT,
+                                            24, 25, 26, arrow);
+                            }
+                            if ((help & 0x04) == 4 && (znak == FONT4))
+                            {
+                                mod = 2;
+                                wp = 4; /* if(ok->blok_wpisu==1) wp=-4; ### */
+                                if (ok->blok_wpisu == 1) wp = 5; /* wpis w tabl.dodane 27.01.98 */
+                                term_printf(MY_MAX, X_L0, attr_h,
+                                            L_WEWY_HELP_TABLE_BAR,
+                                            24, 25, 26, arrow);
+                                if (ok->blok_wpisu == 1)
+                                    term_type(MY_MAX, X_L0 + 1, L_WEWY_HELP_TABLE_VIEW, 0, attr_o[2]);
+                                else
+                                    term_printf(MY_MAX, X_L0 + 1, attr_o[2], L_WEWY_HELP_TABLE_SHORT,
+                                                24, 25, 26, arrow);
+                            }
+                            znak = CR;
+                            help = 0;
+                            break;
+                        } /* koniec helpow */
+                    }
                 } /* koniec analizy dla znakow specjalnych */
+                if (ruch)
+                {
+                    if (nowa == stara) break; /* bez zmiany danej */
+                    mod = 0; /* odnowienie starej, potem podswietlenie nowej */
+                    dana = stara;
+                    break;
+                }
             } /* koniec for() wyboru po podswietleniu danej */
             break;
         case 2: /* po wczytaniu danej */
@@ -1068,10 +999,32 @@ int obsluga_wpisu(int dana, struct okno* Ok, int liczba, unsigned int attr_dat[]
         default: komunikat(MY_MAX, X_L0,ATTR_A, L_WEWY_BL_SOMETHING_WRONG, mod);
             mod = 1;
         } /* koniec switch(mod) */
+        if (od_nowa) /* Esc/TAB: odnowienie danej przed wyjsciem */
+        {
+            od_nowa = 0;
+            continue;
+        }
+        if (znak == TAB || znak == Esc) break; /* przejscie do menu sterujacego */
     }
-    while (znak != TAB && znak != Esc); /* przejscie do menu sterujacego */
     *loblig = l_oblig;
     return znak;
+}
+
+/* Czy dana ok trzeba odswiezyc po zmianie danej okd: grupa albo wspolny
+   adres wartosci, granic lub tablicy objasnien. */
+static int zalezna_od(const struct okno* ok, const struct okno* okd)
+{
+    if (ok->typ == 'g' || ok->typ == 'G') return 1;
+    if (okd->typ <= 'a' && okd->typ != 'F') return 0; /* bez aktualizacji bo tablica */
+    if (okd->wartosc == ok->wmin_opcje) return 1;
+    if (okd->wartosc == ok->wmax) return 1;
+    if (okd->wartosc == ok->wartosc) return 1;
+    /* zabl.17.10.98    if(ok->typ !='w' && ok->typ !='W' && ok->typ!='o' && okd->typ!='F') continue; */
+    if ((float*)(ok->help[1]) == okd->wartosc) return 1;
+    if ((float*)(ok->help[2]) == okd->wartosc) return 1;
+    if ((int*)(ok->help[2]) == (int*)(okd->help[2])) return 1;
+    /*    if(ok->help[2])==(char *)okd->wartosc) goto DISP; */
+    return (float*)(ok->help[3]) == okd->wartosc;
 }
 
 void aktualiz_blank(int dana, int liczba, struct okno* okd,
@@ -1089,18 +1042,7 @@ void aktualiz_blank(int dana, int liczba, struct okno* okd,
         if (no == liczba) no = 0;
         if (no == dana) break;
         ok = Ok + no;
-        if (ok->typ == 'g' || ok->typ == 'G') goto DISP;
-        if (okd->typ <= 'a' && okd->typ != 'F') continue; /* bez aktualizacji bo tablica */
-        if (okd->wartosc == ok->wmin_opcje) goto DISP;
-        if (okd->wartosc == ok->wmax) goto DISP;
-        if (okd->wartosc == ok->wartosc) goto DISP;
-        /* zabl.17.10.98    if(ok->typ !='w' && ok->typ !='W' && ok->typ!='o' && okd->typ!='F') continue; */
-        if ((float*)(ok->help[1]) == okd->wartosc) goto DISP;
-        if ((float*)(ok->help[2]) == okd->wartosc) goto DISP;
-        if ((int*)(ok->help[2]) == (int*)(okd->help[2])) goto DISP;
-        /*    if(ok->help[2])==(char *)okd->wartosc) goto DISP; */
-        if ((float*)(ok->help[3]) != okd->wartosc) continue;
-    DISP:
+        if (!zalezna_od(ok, okd)) continue;
         wp = 0;
         attr = attr_o[0];
         attr_d = attr_dat[0];
@@ -1114,12 +1056,47 @@ void aktualiz_blank(int dana, int liczba, struct okno* okd,
     }
 }
 
+/* Czy dana ok wskazuje obiekt p (wartosc, granice, tablice objasnien). */
+static int wskazuje(const struct okno* ok, const void* p)
+{
+    if (p == ok->wmin_opcje) return 1;
+    if (p == ok->wmax) return 1;
+    if (p == ok->wartosc) return 1;
+    /* zabl.17.10.98    if(ok->typ !='w' && ok->typ !='W' && ok->typ!='o' && okd->typ!='F') continue; */
+    if ((float*)(ok->help[1]) == p) return 1;
+    if ((float*)(ok->help[2]) == p) return 1;
+    /*    if(ok->help[2])==(char *)okd->wartosc) goto DISP; */
+    return (float*)(ok->help[3]) == p;
+}
+
+/* Animacja danej ok: odswiezenie, gdy nie jest zasloniety przez okno
+   (blok_anim, np. menu objasnien). Zwraca 1, gdy dana odswiezono. */
+static int animuj_dana(struct okno* ok)
+{
+    int wp = ok->Wpis, mod = ok->mod, yd = ok->yo + Y_0;
+    unsigned int attr, attr_d;
+    if (blok_anim->ym >= yd && blok_anim->yp <= yd && ok->xo + X_0 <= blok_anim->xm
+        && ok->xmax >= blok_anim->xp)
+        return 0; /* pod oknem */
+    attr = attr_o[mod];
+    attr_d = attr_dat[mod];
+    if (ok->ochrona > Uprawn)
+    {
+        attr = attr_inf;
+        wp = 2;
+    }
+    if (ok->blok_wpisu == 1) attr = attr_o[0];
+    /*			xd=x_akt; yd=y_akt; */
+    disp_dana(wp, ok->yo + Y_0, ok->xo + X_0, attr_d, attr, attrtx[mod], ok, 0, mod);
+    return 1;
+}
+
 void animuj_blank(int liczba, void* ptrs[])
 {
-    int no, wp, i = 0, y_shift = 0, xkursor, ykursor, yd, mod;
+    int no, i = 0, xkursor, ykursor, i0;
     int X_akt0, XX_max, Y_akt0, YY_max;
     struct okno *ok;
-    unsigned int attr, attr_d, attr_old;
+    unsigned int attr_old;
     if (nr_blank < 0) return;
     xkursor = m_wherex();
     ykursor = m_wherey();
@@ -1137,42 +1114,23 @@ void animuj_blank(int liczba, void* ptrs[])
         if (ok->wartosc == NULL) break;
         if (ok->Wpis == 1) continue; /* wlasnie jest wpis danej */
         if (abs(ok->Wpis) > 2) continue; /* wlasnie jest obsluga menu */
-        if (ok->typ == 'g' || ok->typ == 'G') goto DISP;
-        if (ok->typ == 'F') continue; /* bez aktualizacji bo tablica */
-        if (ok->typ == 's' || ok->typ == 'S') continue; /* bez aktualizacji bo tablica */
-        if (ok->typ == 'z' || ok->typ == 'Z') continue; /* bez aktualizacji bo tablica */
-        for (i = 0; i < liczba; i++)
+        i0 = 0;
+        if (ok->typ == 'g' || ok->typ == 'G') /* grupa: zawsze */
+        {
+            if (animuj_dana(ok)) continue;
+            i0 = i + 1; /* jak dawne "goto DISP" w petli po ptrs: dalej od i+1 */
+        }
+        else
+        {
+            if (ok->typ == 'F') continue; /* bez aktualizacji bo tablica */
+            if (ok->typ == 's' || ok->typ == 'S') continue; /* bez aktualizacji bo tablica */
+            if (ok->typ == 'z' || ok->typ == 'Z') continue; /* bez aktualizacji bo tablica */
+        }
+        for (i = i0; i < liczba; i++)
         {
             if (ptrs[i] == NULL) continue;
-            if (ptrs[i] == ok->wmin_opcje) goto DISP;
-            if (ptrs[i] == ok->wmax) goto DISP;
-            if (ptrs[i] == ok->wartosc) goto DISP;
-            /* zabl.17.10.98    if(ok->typ !='w' && ok->typ !='W' && ok->typ!='o' && okd->typ!='F') continue; */
-            if ((float*)(ok->help[1]) == ptrs[i]) goto DISP;
-            if ((float*)(ok->help[2]) == ptrs[i]) goto DISP;
-            /*    if(ok->help[2])==(char *)okd->wartosc) goto DISP; */
-            if ((float*)(ok->help[3]) != ptrs[i]) continue;
-        DISP:
-            wp = ok->Wpis;
-            mod = ok->mod;
-            yd = ok->yo + Y_0;
-            if (blok_anim->ym < yd) goto DD; /* ponizej ramki */
-            if (blok_anim->yp > yd) goto DD; /* powyzej ramki */
-            if (ok->xo + X_0 > blok_anim->xm) goto DD; /* po prawe str.ramki */
-            if (ok->xmax < blok_anim->xp) goto DD; /* po lewej str.ramki */
-            continue;
-        DD:
-            attr = attr_o[mod];
-            attr_d = attr_dat[mod];
-            if (ok->ochrona > Uprawn)
-            {
-                attr = attr_inf;
-                wp = 2;
-            }
-            if (ok->blok_wpisu == 1) attr = attr_o[0];
-            /*			xd=x_akt; yd=y_akt; */
-            disp_dana(wp, ok->yo + Y_0, ok->xo + X_0, attr_d, attr, attrtx[mod], ok, y_shift, mod);
-            break;
+            if (!wskazuje(ok, ptrs[i])) continue;
+            if (animuj_dana(ok)) break;
         }
     }
     /*	term_cur(yd,xd); */
