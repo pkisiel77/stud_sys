@@ -12,23 +12,21 @@
 #include "rtlog.h"
 #include "konta.h"
 #include "ui_wpis.h"
+#include "tv.h"
 
 #define DESK_MAX_WIDTH 100  /* szerzej nie rozciagamy kafelkow */
 #define DESK_TILE_H    5    /* ramka + 3 wiersze tresci */
-#define DESK_ICON_H    5
-#define DESK_ICON_W    18
-/* wysokosc tresci: 2 wiersze kafelkow, odstep, naglowek, ikony, opis */
-#define DESK_CONTENT_H (2 * (DESK_TILE_H + 1) + 1 + 1 + DESK_ICON_H + 2)
+#define DESK_DLG_H     6    /* dialog aplikacji: ramka, odstep, przyciski, cien, opis, ramka */
+#define DESK_BTN_W     18
+/* wysokosc tresci: 2 wiersze kafelkow (z cieniem), odstep, dialog z cieniem */
+#define DESK_CONTENT_H (2 * (DESK_TILE_H + 1) + 1 + DESK_DLG_H + 1)
 
-static const unsigned int DESK_BG    = TERM_WHITE | TERM_BLUE_BG;
-static const unsigned int DESK_BAR   = TERM_BLACK | TERM_CYAN_BG;
-static const unsigned int DESK_TILE  = TERM_BLACK | TERM_WHITE_BG;
-static const unsigned int DESK_HEAD  = TERM_WHITE | MTERM_HILIGHT | TERM_BLUE_BG;
-static const unsigned int DESK_ALARM = TERM_WHITE | MTERM_HILIGHT | TERM_RED_BG;
-static const unsigned int DESK_ICON  = TERM_WHITE | TERM_CYAN_BG;
-static const unsigned int DESK_SEL   = TERM_BLACK | TERM_YELLOW_BG;
-static const unsigned int DESK_CHART = TERM_BLUE | TERM_WHITE_BG;
-static const unsigned int DESK_NOTE  = TERM_BLACK | TERM_YELLOW_BG;
+/* Kolory w stylu Turbo Vision (tv.h): kafelki to nieaktywne niebieskie
+   okna, aplikacje - szary dialog z zielonymi przyciskami. */
+static const unsigned int DESK_TILE  = TV_WIN_PLAIN;
+static const unsigned int DESK_ALARM = TV_ALARM;
+static const unsigned int DESK_CHART = TV_WIN_CHART;
+static const unsigned int DESK_NOTE  = TV_NOTE;
 
 #define DESK_BANNER_SEC 8   /* jak dlugo baner zdarzenia zaslania pasek */
 static int desk_banner = 0; /* != 0: pokazuj najnowsze zdarzenie na pasku */
@@ -82,22 +80,13 @@ static void desk_hms(long total, char *buf, size_t n)
 
 /* ---------------- rysowanie ----------------------------------------- */
 
-static void desk_box(int yp, int xp, int ym, int xm, unsigned int fill)
-{
-    int y;
-    for (y = yp; y <= ym; y++)
-        term_printf(y, xp, fill, "%*s", xm - xp + 1, "");
-    ramka_graficzna(yp, xp, ym, xm, fill);
-}
-
-/* Kafelek: ramka, tytul w ramce, 3 wiersze tresci (line_attr != 0 nadpisuje
-   kolor wiersza, np. alarm). */
+/* Kafelek: nieaktywne okno z tytulem, 3 wiersze tresci (line_attr != 0
+   nadpisuje kolor wiersza, np. alarm). */
 static void desk_tile(int y, int x, int w, const char *title, char lines[3][160],
                       const unsigned int line_attr[3])
 {
     int i, inner = w - 4;
-    desk_box(y, x, y + DESK_TILE_H - 1, x + w - 1, DESK_TILE);
-    term_printf(y, x + 2, DESK_HEAD, " %.*s ", inner - 2, title);
+    tv_okno(y, x, y + DESK_TILE_H - 1, x + w - 1, title, 0, 0, DESK_TILE);
     for (i = 0; i < 3; i++)
         term_printf(y + 1 + i, x + 2, line_attr[i] ? line_attr[i] : DESK_TILE,
                     "%-*.*s", inner, inner, lines[i]);
@@ -111,12 +100,11 @@ static void desk_top_bar(time_t now)
     snprintf(right, sizeof(right), "%s %02d.%02d.%04d  %02d:%02d:%02d ",
              dni[t->tm_wday], t->tm_mday, t->tm_mon + 1, t->tm_year + 1900,
              t->tm_hour, t->tm_min, t->tm_sec);
-    term_printf(0, 0, DESK_BAR, "%-*.*s", MX_MAX + 1, MX_MAX + 1, L_DESK_TITLE);
-    term_printf(0, MX_MAX + 1 - (int)strlen(right), DESK_BAR, "%s", right);
+    tv_pasek_menu(L_DESK_TITLE, right);
     if (powiadom_nieprzeczytane() > 0) {
         char nowe[24];
         snprintf(nowe, sizeof(nowe), L_DESK_NEW, powiadom_nieprzeczytane());
-        term_printf(0, MX_MAX + 1 - (int)strlen(right) - (int)strlen(nowe) - 1,
+        term_printf(0, MX_MAX - (int)strlen(right) - (int)strlen(nowe) - 1,
                     DESK_ALARM, "%s", nowe);
     }
 }
@@ -129,14 +117,16 @@ static const struct pow_zdarzenie *desk_banner_event(time_t now)
     return z;
 }
 
-/* Dolny pasek: baner najnowszego zdarzenia albo podpowiedz klawiszy. */
+/* Status line: baner najnowszego zdarzenia albo klawisze. */
 static void desk_bottom_bar(time_t now, int n)
 {
     const struct pow_zdarzenie *z = desk_banner_event(now);
-    char line[160];
+    char line[160], apps[32];
     if (z == NULL) {
-        snprintf(line, sizeof(line), L_DESK_HELP, n);
-        term_printf(MY_MAX, 0, DESK_BAR, "%-*.*s", MX_MAX + 1, MX_MAX + 1, line);
+        const char *items[] = {L_DESK_ST_ESC, apps, L_DESK_ST_NEW, L_DESK_ST_SENSOR,
+                               L_DESK_ST_EVENTS, L_DESK_ST_RTLOG, L_DESK_ST_LOGOUT};
+        snprintf(apps, sizeof(apps), L_DESK_ST_APPS, n);
+        tv_status(items, (int)(sizeof(items) / sizeof(items[0])));
         return;
     }
     {
@@ -145,7 +135,7 @@ static void desk_bottom_bar(time_t now, int n)
                  t->tm_sec, z->tekst, L_DESK_BANNER_MORE);
     }
     term_printf(MY_MAX, 0, z->rodzaj == POW_ALARM ? DESK_ALARM : DESK_NOTE,
-                "%-*.*s", MX_MAX + 1, MX_MAX + 1, line);
+                "%-*.*s", MX_MAX, MX_MAX, line);
 }
 
 /* Wykres ostatnich pomiarow czujnika w wierszu kafelka; probki poza
@@ -235,40 +225,27 @@ static void desk_tiles(int y, int x0, int width, const struct desk_info *d, time
     desk_tile(y, x1, width - tw - 2, L_DESK_TILE_SYS, l, a);
 }
 
-/* Tekst wysrodkowany w polu o szerokosci w (reszta pola wypelniona). */
-static void desk_center(int y, int x, int w, unsigned int at, const char *text)
-{
-    int len = (int)strlen(text), pad;
-    if (len > w) len = w;
-    pad = (w - len) / 2;
-    term_printf(y, x, at, "%*s%-*.*s", pad, "", w - pad, len, text);
-}
-
-/* Ikony aplikacji w jednym wierszu, pod nimi opis wybranej. */
+/* Dialog aplikacji: przycisk na kazda aplikacje, pod nimi opis wybranej. */
 static void desk_icons(int y, int x0, int width, const struct desktop_app apps[],
                        int n, int sel)
 {
-    int i, gap, x, w = DESK_ICON_W;
-    char key[16];
+    int i, gap, x, w = DESK_BTN_W, inner = width - 4;
+    char label[48];
     if (n <= 0) return;
-    gap = (width - n * w) / (n + 1);
-    if (gap < 1) { gap = 1; w = (width - (n + 1)) / n; }
-    term_printf(y, x0, DESK_BG, "%-*.*s", width, width,
-                konto_rola() == ROLA_ADMIN ? L_DESK_APPS_ADMIN : L_DESK_APPS);
-    y++;
-    for (i = 0, x = x0 + gap; i < n; i++, x += w + gap) {
-        unsigned int at = i == sel ? DESK_SEL : DESK_ICON;
-        int inner = w - 2;
-        desk_box(y, x, y + DESK_ICON_H - 1, x + w - 1, at);
-        snprintf(key, sizeof(key), "[%d]", i + 1);
-        term_printf(y, x + 1, at, "%s", key);
-        desk_center(y + 1, x + 1, inner, at, apps[i].glyph);
-        desk_center(y + 3, x + 1, inner, at | (i == sel ? MTERM_HILIGHT : 0), apps[i].label);
+    tv_dialog(y, x0, y + DESK_DLG_H - 1, x0 + width - 1,
+              konto_rola() == ROLA_ADMIN ? L_DESK_APPS_ADMIN : L_DESK_APPS);
+    gap = (inner - n * (w + 1)) / (n + 1);
+    if (gap < 1) { gap = 1; w = (inner - (n + 1)) / n - 1; }
+    for (i = 0, x = x0 + 2 + gap; i < n; i++, x += w + 1 + gap) {
+        snprintf(label, sizeof(label), "~%d~ %s", i + 1, apps[i].label);
+        if (tv_dl(label) > w - 2) snprintf(label, sizeof(label), "%s", apps[i].label);
+        tv_przycisk(y + 2, x, w, label, i == sel, 0);
     }
-    y += DESK_ICON_H + 1;
-    term_printf(y, x0, DESK_BG, "%-*.*s", width, width, "");
-    if (sel >= 0 && sel < n)
-        term_printf(y, x0, DESK_BG | MTERM_HILIGHT, L_DESK_SELECTED, apps[sel].descr);
+    if (sel >= 0 && sel < n) {
+        char opis[200];
+        snprintf(opis, sizeof(opis), L_DESK_SELECTED, apps[sel].descr);
+        term_printf(y + 4, x0 + 2, TV_DLG, "%-*.*s", inner, inner, opis);
+    }
 }
 
 /* Rysuje caly pulpit (bez term_flush). */
@@ -281,6 +258,7 @@ static void desk_draw(const struct desktop_app apps[], int n, int sel, time_t no
 
     desk_collect(&d, now);
     desk_top_bar(now);
+    tv_pulpit(1, MY_MAX - 1);
     /* tresc (kafelki, odstep, ikony z opisem) wysrodkowana w pionie */
     y = 1 + (MY_MAX - 1 - DESK_CONTENT_H) / 2;
     if (y < 2) y = 2;
@@ -449,7 +427,6 @@ int desktop_run(const struct desktop_app apps[], int n, int sel)
             force = 1;
         }
         if (force) {
-            term_fill(DESK_BG);
             last_w = MX_MAX;
             last_h = MY_MAX;
         }
@@ -489,7 +466,7 @@ int desktop_run(const struct desktop_app apps[], int n, int sel)
         desk_render(apps, n, sel, now);
     }
     desktop_active = 0;
-    term_fill(DESK_BG); /* aplikacje rysuja okna na czystym tle */
+    tv_tlo(L_TV_APP_TITLE); /* aplikacje rysuja okna na pustym pulpicie */
     setcursor(cursor);
     return result;
 }

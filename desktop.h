@@ -2,15 +2,15 @@
 #define STUD_SYS_DESKTOP_H
 /* Pulpit - domyslny ekran startowy systemu (zamiast samego okna menu).
  *
- * Gorny pasek z data i zegarem, kafelki stanu (budziki, harmonogram RT,
- * czujnik IoT, system), ikony aplikacji i dolny pasek zadan. Ekran jest
+ * Styl Turbo Vision (tv.h): pasek menu z data i zegarem, kafelki stanu
+ * (budziki, harmonogram RT, czujnik IoT, system) jako okna na pulpicie,
+ * dialog aplikacji z przyciskami i status line z klawiszami. Ekran jest
  * odswiezany co sekunde; GET_char() wola check_services(), wiec scheduler
  * pracuje, gdy pulpit czeka na klawisz. */
 
 struct desktop_app {
-    const char *label;  /* krotki podpis pod ikona */
-    const char *glyph;  /* piktogram ASCII (do 12 znakow) */
-    const char *descr;  /* pelny opis w wierszu pod ikonami */
+    const char *label;  /* krotki podpis na przycisku */
+    const char *descr;  /* pelny opis w wierszu pod przyciskami */
 };
 
 /* != 0 gdy pulpit jest na ekranie: sprawdz() nie rysuje wtedy zegara

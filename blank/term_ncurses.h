@@ -12,6 +12,11 @@
 #ifndef _TERM_NCURSES_H_
 #define _TERM_NCURSES_H_
 
+/* Szerokie znaki (ramki podwojne, wzor pulpitu, cienie w stylu Turbo Vision):
+   biblioteka ncursesw, funkcje mvadd_wch / mvin_wch / cchar_t. */
+#ifndef NCURSES_WIDECHAR
+#define NCURSES_WIDECHAR 1
+#endif
 #include <ncurses.h>
 #include <stdarg.h>
 #include <string.h>
@@ -56,7 +61,27 @@ int term_save_image(int y0, int x0, char* bufor, int dlug);
 void term_restore_image(int y0, int x0, char* bufor, int dlug);
 void backspace(char* c);
 void term_flush(void);
-void ramka_graficzna(int yp, int xp, int ym, int xm, unsigned int attr);
+void ramka_graficzna(int yp, int xp, int ym, int xm, unsigned int attr);   /* podwojna */
+void ramka_pojedyncza(int yp, int xp, int ym, int xm, unsigned int attr);
+
+/* Znaki semigraficzne (UTF-8 gdy terminal go obsluguje, inaczej ACS/ASCII). */
+enum term_znak {
+    TZ_SHADE,      /* wzor pulpitu (lekki raster) */
+    TZ_BLOCK,      /* maly kwadrat - ikona zamkniecia okna */
+    TZ_LOWHALF,    /* dolna polowka - cien przycisku z prawej */
+    TZ_UPHALF,     /* gorna polowka - cien przycisku pod spodem */
+    TZ_HLINE,      /* pojedyncza linia pozioma */
+    TZ_VLINE,
+    TZ_ARROW_UP,
+    TZ_ARROW_DOWN,
+    TZ_MENU        /* znak menu systemowego */
+};
+void term_znak(int y, int x, int znak, int ile, unsigned int attr);
+int  term_unicode(void);    /* != 0: terminal w UTF-8 */
+
+/* Cien okna jak w Turbo Vision: 2 kolumny z prawej i 1 wiersz pod oknem
+   dostaja ciemny kolor, znaki pod spodem zostaja. */
+void term_cien(int yp, int xp, int ym, int xm);
 void ustaw_okno_graficzne(void);
 void bar(int x0, int y0, int x1, int y1);
 void term_cur(int y, int x);

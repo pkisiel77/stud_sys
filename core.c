@@ -3,13 +3,16 @@
 // #define _NCURSES_  // Defined in Makefile with -D_NCURSES_
 #include "blank/moje.h"
 #include "core.h"
+#include "tv.h"
 struct agenda* Agenda = NULL;
-int X_time = 30, X_tyt = 0, Liczba_opcji;
+int X_time = 30, X_tyt = 3, Liczba_opcji; /* X_tyt: za znakiem menu paska (tv.h) */
 // kolory poczatkowe
-unsigned int attr = TERM_WHITE_BG | TERM_BLACK | TERM_FLUSH;
-unsigned int at_wpis = TERM_WHITE | MTERM_HILIGHT | TERM_BLUE_BG | TERM_FLUSH;
-unsigned int attr_time = TERM_WHITE | MTERM_HILIGHT | TERM_BLUE_BG | TERM_FLUSH;
-unsigned int attr_title = TERM_WHITE | MTERM_HILIGHT | TERM_BLUE_BG | TERM_FLUSH;
+/* kolory w stylu Turbo Vision (tv.h): formularze jak szare dialogi, pole
+   wpisu jak linia wpisu, zegar i tytul w szarym pasku menu */
+unsigned int attr = TV_DLG | TERM_FLUSH;
+unsigned int at_wpis = TV_INPUT | TERM_FLUSH;
+unsigned int attr_time = TV_MENU | TERM_FLUSH;
+unsigned int attr_title = TV_MENU | TERM_FLUSH;
 #include "konfig.h"
 #include "dek_budz.h"   /* budz_blankiet, budz_wczytaj_z_pliku */
 #include "mqtt_pub.h"   /* mqtt_auto_start */
@@ -42,11 +45,11 @@ static int zaloguj(void);
    (build_presentation_menu: Budzik, Demo IoT, Stan systemu, a dla
    administratora takze O systemie i MQTT). */
 static const struct desktop_app desk_apps[] = {
-    {L_DESK_ICON_BUDZIK, "( 12:00 )", L_DESK_DESC_BUDZIK},
-    {L_DESK_ICON_IOT, "~/\\/\\/\\~", L_DESK_DESC_IOT},
-    {L_DESK_ICON_STATUS, "[|||:|:||]", L_DESK_DESC_STATUS},
-    {L_DESK_ICON_ADMIN, "( i )", L_DESK_DESC_ADMIN},
-    {L_DESK_ICON_MQTT, "((o)) >>", L_DESK_DESC_MQTT},
+    {L_DESK_ICON_BUDZIK, L_DESK_DESC_BUDZIK},
+    {L_DESK_ICON_IOT, L_DESK_DESC_IOT},
+    {L_DESK_ICON_STATUS, L_DESK_DESC_STATUS},
+    {L_DESK_ICON_ADMIN, L_DESK_DESC_ADMIN},
+    {L_DESK_ICON_MQTT, L_DESK_DESC_MQTT},
 };
 
 #define DESK_APPS_N ((int)(sizeof(desk_apps) / sizeof(desk_apps[0])))

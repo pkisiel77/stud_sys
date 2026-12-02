@@ -4,18 +4,12 @@
 #include "loc.h"
 #include "konta.h"
 #include "login.h"
+#include "tv.h"
 
-static const unsigned int LOG_BG    = TERM_WHITE | TERM_BLUE_BG;
-static const unsigned int LOG_BAR   = TERM_BLACK | TERM_CYAN_BG;
-static const unsigned int LOG_BOX   = TERM_BLACK | TERM_WHITE_BG;
-static const unsigned int LOG_HEAD  = TERM_WHITE | MTERM_HILIGHT | TERM_BLUE_BG;
-static const unsigned int LOG_FIELD = TERM_WHITE | TERM_BLUE_BG;
-static const unsigned int LOG_SEL   = TERM_BLACK | TERM_YELLOW_BG;
-static const unsigned int LOG_ERR   = TERM_WHITE | MTERM_HILIGHT | TERM_RED_BG;
-
-#define LOG_W 52        /* szerokosc okna logowania */
-#define LOG_H 11
-#define LOG_FIELD_W (KONTO_LOGIN + 1)
+#define LOG_W 52        /* szerokosc dialogu logowania */
+#define LOG_H 14
+#define LOG_FIELD_W (KONTO_LOGIN + 3)
+#define LOG_BTN_W 12
 
 int login_active = 0;
 
@@ -28,24 +22,32 @@ struct login_stan {
     int swieze;         /* pierwszy znak w polu zastepuje stara wartosc */
 };
 
-static void log_center(int y, int x, int w, unsigned int at, const char *text)
-{
-    int len = (int)strlen(text), pad;
-    if (len > w) len = w;
-    pad = (w - len) / 2;
-    term_printf(y, x, at, "%*s%-*.*s", pad, "", w - pad, len, text);
-}
-
-/* Pole wpisu: tekst (albo gwiazdki) z kursorem '_' gdy aktywne. */
+/* Etykieta i pole wpisu (haslo jako gwiazdki); etykieta aktywnego pola
+   jasna, jak w dialogach Turbo Vision. */
 static void log_field(int y, int x, const char *label, const char *val, int ukryj, int akt)
 {
     char buf[LOG_FIELD_W + 1];
     int i, n = (int)strlen(val);
-    for (i = 0; i < n && i < LOG_FIELD_W - 1; i++) buf[i] = ukryj ? '*' : val[i];
-    if (akt && i < LOG_FIELD_W) buf[i++] = '_';
+    for (i = 0; i < n && i < LOG_FIELD_W - 3; i++) buf[i] = ukryj ? '*' : val[i];
     buf[i] = '\0';
-    term_printf(y, x, LOG_BOX, "%-10s", label);
-    term_printf(y, x + 10, akt ? LOG_SEL : LOG_FIELD, " %-*s", LOG_FIELD_W, buf);
+    term_printf(y, x, akt ? TV_DLG_FRAME : TV_DLG, "%-11s", label);
+    tv_pole(y, x + 11, LOG_FIELD_W, buf, akt);
+}
+
+/* Prostokat dialogu (wsp. lewego gornego rogu i szerokosc). */
+static void log_geometria(int *y0, int *x, int *w)
+{
+    *w = LOG_W;
+    if (*w > MX_MAX - 3) *w = MX_MAX - 3;
+    *x = (MX_MAX - *w) / 2;
+    *y0 = (MY_MAX + 1 - LOG_H) / 2;
+    if (*y0 < 2) *y0 = 2;
+}
+
+static void log_status(void)
+{
+    const char *items[] = {L_LOGIN_ST_ESC, L_LOGIN_ST_ENTER, L_LOGIN_ST_TAB};
+    tv_status(items, 3);
 }
 
 static void log_draw(const struct login_stan *s, time_t now)
@@ -53,34 +55,28 @@ static void log_draw(const struct login_stan *s, time_t now)
     static const char *dni[7] = {L_DESK_DAYS};
     struct tm *t = localtime(&now);
     char right[48], msg[64];
-    int w = LOG_W, x, y, inner, y0;
+    int w, x, y0, inner, bx;
 
-    if (w > MX_MAX - 1) w = MX_MAX - 1;
+    log_geometria(&y0, &x, &w);
     inner = w - 4;
-    x = (MX_MAX + 1 - w) / 2;
-    y0 = (MY_MAX + 1 - LOG_H) / 2;
-    if (y0 < 2) y0 = 2;
-
     snprintf(right, sizeof(right), "%s %02d.%02d.%04d  %02d:%02d:%02d ",
              dni[t->tm_wday], t->tm_mday, t->tm_mon + 1, t->tm_year + 1900,
              t->tm_hour, t->tm_min, t->tm_sec);
-    term_printf(0, 0, LOG_BAR, "%-*.*s", MX_MAX + 1, MX_MAX + 1, L_LOGIN_BAR);
-    term_printf(0, MX_MAX + 1 - (int)strlen(right), LOG_BAR, "%s", right);
-
-    for (y = y0; y < y0 + LOG_H; y++) term_printf(y, x, LOG_BOX, "%*s", w, "");
-    ramka_graficzna(y0, x, y0 + LOG_H - 1, x + w - 1, LOG_BOX);
-    term_printf(y0, x + 2, LOG_HEAD, "%s", L_LOGIN_TITLE);
-    log_center(y0 + 2, x + 2, inner, LOG_BOX, L_LOGIN_WELCOME);
+    tv_pasek_menu(L_LOGIN_BAR, right);
+    tv_pulpit(1, MY_MAX - 1);
+    tv_dialog(y0, x, y0 + LOG_H - 1, x + w - 1, L_LOGIN_TITLE);
+    tv_srodek(y0 + 2, x + 2, inner, TV_DLG, L_LOGIN_WELCOME);
     log_field(y0 + 4, x + 4, L_LOGIN_USER, s->login, 0, s->pole == 0);
-    log_field(y0 + 5, x + 4, L_LOGIN_PASS, s->haslo, 1, s->pole == 1);
+    log_field(y0 + 6, x + 4, L_LOGIN_PASS, s->haslo, 1, s->pole == 1);
     if (s->blad) {
         snprintf(msg, sizeof(msg), L_LOGIN_BAD, s->proby, LOGIN_PROBY);
-        log_center(y0 + 7, x + 2, inner, LOG_ERR, msg);
-    } else {
-        log_center(y0 + 7, x + 2, inner, LOG_BOX, "");
+        tv_srodek(y0 + 8, x + 2, inner, TV_DLG_ERR, msg);
     }
-    log_center(y0 + 8, x + 2, inner, LOG_BOX, L_LOGIN_DEMO);
-    term_printf(MY_MAX, 0, LOG_BAR, "%-*.*s", MX_MAX + 1, MX_MAX + 1, L_LOGIN_HELP);
+    tv_srodek(y0 + 9, x + 2, inner, TV_DLG, L_LOGIN_DEMO);
+    bx = x + (w - 2 * LOG_BTN_W - 3) / 2;
+    tv_przycisk(y0 + 11, bx, LOG_BTN_W, L_LOGIN_BTN_OK, 0, 1);
+    tv_przycisk(y0 + 11, bx + LOG_BTN_W + 3, LOG_BTN_W, L_LOGIN_BTN_CANCEL, 0, 0);
+    log_status();
 }
 
 static void log_dopisz(char *buf, int max, int ch)
@@ -118,7 +114,6 @@ int login_run(void)
         now = time(NULL);
         if (MX_MAX != last_w || MY_MAX != last_h) force = 1;
         if (force) {
-            term_fill(LOG_BG);
             last_w = MX_MAX;
             last_h = MY_MAX;
         }
@@ -151,7 +146,7 @@ int login_run(void)
                 s.haslo[0] = '\0';
                 if (s.proby >= LOGIN_PROBY) {
                     log_draw(&s, now);
-                    log_center(MY_MAX, 0, MX_MAX + 1, LOG_ERR, L_LOGIN_LOCKED);
+                    tv_srodek(MY_MAX, 0, MX_MAX, TV_ALARM, L_LOGIN_LOCKED);
                     log_pauza(2);
                     break;
                 }
@@ -171,7 +166,7 @@ int login_run(void)
     }
     memset(s.haslo, 0, sizeof(s.haslo));
     login_active = 0;
-    term_fill(LOG_BG);
+    tv_tlo(L_TV_APP_TITLE);
     setcursor(cursor);
     return rola;
 }

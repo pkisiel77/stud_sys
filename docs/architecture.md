@@ -24,7 +24,7 @@ Przebieg startu:
 1. `main()` inicjalizuje konsolę przez `InitConsole()`.
 2. `open_sys()` buduje konfigurację usług przez `set_services()`.
 3. `open_sys()` zeruje agendę i kolejkę przez `scheduler_init()` (`scheduler.c`) i inicjalizuje rekordy startowe `agenda` dla usług RT.
-4. lista aplikacji jest budowana przez `build_presentation_menu()`, a ikony pulpitu opisuje tablica `desk_apps[]`.
+4. lista aplikacji jest budowana przez `build_presentation_menu()`, a przyciski dialogu aplikacji na pulpicie opisuje tablica `desk_apps[]`.
 5. `login_run()` (`login.c`) pokazuje ekran logowania; dane sprawdza `konto_zaloguj()` (`konta.c`). Brak logowania (Esc, 3 nieudane próby) kończy pracę.
 6. `desktop_run()` (`desktop.c`) pokazuje pulpit i zwraca wybraną aplikację; wejście w usługę kieruje do `raporty(...)`. `DESKTOP_LOGOUT` (klawisz `W`) kończy sesję i wraca do kroku 5.
 
@@ -276,6 +276,7 @@ To były źródła migania i problemów z interfejsem w ostatnich iteracjach.
 - `rap_bl.c` - przepływ raportu
 - `budz.c` - główny moduł demonstracyjny
 - `ui_wpis.c` - okna menu i pole wpisu dla modułów usług (formularze Budzika i MQTT zostają na ekranie podczas wpisu)
+- `tv.c` - wygląd w stylu Turbo Vision (paleta `TV_*`, pulpit, pasek menu, status line ze znacznikami `~X~`, okna, dialogi, przyciski, pola wpisu); znaki semigraficzne i cień okna daje warstwa terminala (`term_znak()`, `term_cien()`, `ramka_graficzna()` - podwójna, `ramka_pojedyncza()`)
 - `sys_rap.c` - raport diagnostyczny
 - `loc.h` - tablica stringów TUI dla PL/EN, wybór przez `make TUI_LANG=...`
 
@@ -296,7 +297,7 @@ Dodanie nowego języka:
 
 Minimalne:
 
-- `ncurses`
+- `ncurses` z szerokimi znakami (`ncursesw`; w macOS SDK systemowe `libncurses` ma je wbudowane - CMake szuka wtedy zwykłej nazwy). `term_save_image()` zapisuje komórki jako `cchar_t`.
 - standardowa biblioteka C
 
 Opcjonalne:

@@ -88,14 +88,14 @@ static void adm_odswiez(int wymus)
 		if (AW.widok == 0) adm_wczytaj_log(); else adm_wczytaj_info();
 		vy = yp + 2;
 		vx = xp + 4;
-		vxm = MXR_MAX - 1;
-		max_n = MYR_MAX - vy - 2;           /* ramka + wiersz <Esc> */
+		vxm = MXR_MAX - 2;                  /* + 2 kolumny cienia */
+		max_n = MYR_MAX - vy - 3;           /* ramka, wiersz <Esc>, cien */
 		if (max_n < 1) max_n = 1;
 		n = AW.n < max_n ? AW.n : max_n;
 		first = AW.n - n;                   /* log: najnowsze na dole */
 		for (i = 0; i < n; i++) w[i] = AW.wiersze[first + i];
 		w[n] = "<Esc>";
-		snprintf(tytul, sizeof(tytul), " %s ",
+		snprintf(tytul, sizeof(tytul), "%s",
 		         AW.widok == 0 ? L_ADMIN_MENU_BROWSE_LOG : L_ADMIN_MENU_SYS_INFO);
 		ui_rysuj_okno(vy, vx, vy + n + 2, vxm, tytul, w, n + 1, -1, 2);
 	}

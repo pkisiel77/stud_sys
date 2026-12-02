@@ -18,8 +18,21 @@ if(NOT STUDSYS_LANG_NORMALIZED MATCHES "^(PL|EN)$")
     message(FATAL_ERROR "STUDSYS_LANG must be PL or EN (got: ${STUDSYS_LANG})")
 endif()
 
+# ncursesw: ramki i znaki Unicode (styl Turbo Vision). Systemowe libncurses
+# w macOS SDK ma szerokie funkcje, ale nie ma osobnego ncursesw - wtedy
+# szukamy zwyklej nazwy.
 set(CURSES_NEED_NCURSES TRUE)
-find_package(Curses REQUIRED)
+set(CURSES_NEED_WIDE TRUE)
+find_package(Curses QUIET)
+if(NOT CURSES_FOUND AND APPLE)
+    unset(CURSES_INCLUDE_PATH CACHE)
+    unset(CURSES_CURSES_LIBRARY CACHE)
+    unset(CURSES_NCURSES_LIBRARY CACHE)
+    set(CURSES_NEED_WIDE FALSE)
+    find_package(Curses REQUIRED)
+elseif(NOT CURSES_FOUND)
+    message(FATAL_ERROR "ncursesw not found (Debian/Ubuntu: libncurses-dev)")
+endif()
 
 add_library(studsys_build_options INTERFACE)
 target_include_directories(studsys_build_options INTERFACE
@@ -93,6 +106,7 @@ set(STUDSYS_COMMON_SOURCES
     mqtt_pub.c
     sensor_sim.c
     sparkline.c
+    tv.c
     powiadom.c
     rtlog.c
     konta.c
@@ -168,6 +182,16 @@ if(BUILD_TESTING)
     target_include_directories(test_konta PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/tests")
     target_link_libraries(test_konta PRIVATE studsys_build_options)
     add_test(NAME test_konta COMMAND test_konta)
+
+    # tv.c rysuje przez warstwe terminala - linkowany z modulami systemu
+    add_executable(test_tv
+        tests/test_tv.c
+        $<TARGET_OBJECTS:studsys_common>
+        $<TARGET_OBJECTS:studsys_test_core>
+    )
+    target_include_directories(test_tv PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+    target_link_libraries(test_tv PRIVATE studsys_build_options)
+    add_test(NAME test_tv COMMAND test_tv)
 
     # Smoke test UI: program w pseudoterminalu, ekran przez pyte (Python).
     # STUDSYS_UI_TESTS=AUTO - gdy jest Python z pyte; ON - wymagany (CI).

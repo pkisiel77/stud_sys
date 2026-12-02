@@ -4,7 +4,11 @@
 #include "loc.h"
 #include "scheduler.h"
 #include "core.h"
+#include "tv.h"
 int sys_status_dashboard_active = 0;
+
+/* wiersze tabeli: pod naglowkiem (y = 5) do MY_MAX - 4 */
+#define STATUS_PAGE_SIZE() (MY_MAX - 8 < 1 ? 1 : MY_MAX - 8)
 
 static int agenda_is_queued(const struct agenda *A)
 {
@@ -100,50 +104,54 @@ static void render_status_dashboard(int selected)
 {
     struct sys_status_row rows[AG_SIZE];
     struct sys_status_summary summary;
-    const unsigned int base = TERM_WHITE | TERM_BLUE_BG;
-    const unsigned int heading = TERM_WHITE | MTERM_HILIGHT | TERM_CYAN_BG;
-    const unsigned int selected_attr = TERM_BLACK | MTERM_HILIGHT | TERM_WHITE_BG;
-    const unsigned int alarm_attr = TERM_WHITE | MTERM_HILIGHT | TERM_RED_BG;
-    char calls[24];
-    int count, page_size, page_start, page_end, i, y;
+    /* styl Turbo Vision (tv.h): pelnoekranowe niebieskie okno */
+    const unsigned int base = TV_WIN_PLAIN;
+    const unsigned int heading = TV_WIN_TEXT;
+    const unsigned int selected_attr = TV_WIN_SEL;
+    const unsigned int alarm_attr = TV_WIN_ALARM;
+    const char *items[] = {L_STATUS_ST_ESC, L_STATUS_ST_SEL, L_STATUS_ST_PAGE, L_STATUS_ST_REFRESH};
+    char calls[24], line[160], zegar[16];
+    int count, page_size, page_start, page_end, i, y, w = MX_MAX - 2;
+    time_t now = time(NULL);
 
     count = sys_status_snapshot(rows, AG_SIZE, &summary);
     if (selected < 0) selected = 0;
     if (selected >= count && count > 0) selected = count - 1;
-    page_size = MY_MAX - 7;
-    if (page_size < 1) page_size = 1;
+    page_size = STATUS_PAGE_SIZE();
     page_start = (selected / page_size) * page_size;
     page_end = page_start + page_size;
     if (page_end > count) page_end = count;
 
-    term_fill(base);
-    term_printf(0, 0, heading, "%-*.*s", MX_MAX, MX_MAX, L_STATUS_TITLE);
-    term_printf(1, 1, base, L_STATUS_SUMMARY,
+    strftime(zegar, sizeof(zegar), "%H:%M:%S ", localtime(&now));
+    tv_pasek_menu(L_DESK_TITLE, zegar);
+    tv_okno(1, 0, MY_MAX - 1, MX_MAX - 1, L_STATUS_TITLE, 0, 1, base);
+    term_printf(2, 2, base, L_STATUS_SUMMARY,
                 summary.active, summary.queued, summary.alarms);
-    term_printf(2, 1, base, L_STATUS_PAGE,
+    term_printf(3, 2, base, L_STATUS_PAGE,
                 count == 0 ? 0 : page_start / page_size + 1,
                 count == 0 ? 0 : (count + page_size - 1) / page_size);
-    term_type(3, 0, MX_MAX >= 76 ? L_STATUS_COLUMNS : L_STATUS_COLUMNS_COMPACT,
-              0, heading);
+    term_printf(4, 1, heading, "%-*.*s", w, w,
+                w >= 76 ? L_STATUS_COLUMNS : L_STATUS_COLUMNS_COMPACT);
 
-    if (count == 0) term_type(5, 2, L_STATUS_EMPTY, 0, base);
-    for (i = page_start, y = 4; i < page_end; i++, y++) {
+    if (count == 0) term_type(6, 3, L_STATUS_EMPTY, 0, base);
+    for (i = page_start, y = 5; i < page_end; i++, y++) {
         unsigned int row_attr = i == selected ? selected_attr : base;
         if (rows[i].state != SYS_STATUS_DISABLED && rows[i].alarm != RT_ALARM_OK)
             row_attr = alarm_attr;
-        if (MX_MAX >= 76) {
-            term_printf(y, 0, row_attr,
-                        " %2d  %-22.22s %-8.8s %6.1f %6d %5d %9.2f %-7.7s",
-                        rows[i].agenda_index, rows[i].name,
-                        status_state_name(rows[i].state), rows[i].delay,
-                        rows[i].interval, rows[i].priority, rows[i].value,
-                        status_alarm_name(rows[i].alarm));
+        if (w >= 76) {
+            snprintf(line, sizeof(line),
+                     " %2d  %-22.22s %-8.8s %6.1f %6d %5d %9.2f %-7.7s",
+                     rows[i].agenda_index, rows[i].name,
+                     status_state_name(rows[i].state), rows[i].delay,
+                     rows[i].interval, rows[i].priority, rows[i].value,
+                     status_alarm_name(rows[i].alarm));
         } else {
-            term_printf(y, 0, row_attr, " %2d  %-22.22s %-8.8s %6.1f %-7.7s",
-                        rows[i].agenda_index, rows[i].name,
-                        status_state_name(rows[i].state), rows[i].delay,
-                        status_alarm_name(rows[i].alarm));
+            snprintf(line, sizeof(line), " %2d  %-22.22s %-8.8s %6.1f %-7.7s",
+                     rows[i].agenda_index, rows[i].name,
+                     status_state_name(rows[i].state), rows[i].delay,
+                     status_alarm_name(rows[i].alarm));
         }
+        term_printf(y, 1, row_attr, "%-*.*s", w, w, line);
     }
 
     if (count > 0) {
@@ -151,11 +159,11 @@ static void render_status_dashboard(int selected)
             snprintf(calls, sizeof(calls), "%s", L_STATUS_CALLS_PERMANENT);
         else
             snprintf(calls, sizeof(calls), "%d", rows[selected].calls_left);
-        term_printf(MY_MAX - 2, 1, base, L_STATUS_DETAIL,
+        term_printf(MY_MAX - 2, 2, base, L_STATUS_DETAIL,
                     rows[selected].agenda_index, rows[selected].name,
                     status_mode_name(rows[selected].mode), calls);
     }
-    term_printf(MY_MAX, 0, heading, "%-*.*s", MX_MAX, MX_MAX, L_STATUS_HELP);
+    tv_status(items, 4);
     term_flush();
 }
 
@@ -192,8 +200,7 @@ int sys_status_dashboard(void)
 
         scan = GET_char();
         count = sys_status_snapshot(NULL, 0, &summary);
-        page_size = MY_MAX - 7;
-        if (page_size < 1) page_size = 1;
+        page_size = STATUS_PAGE_SIZE();
         switch (scan) {
         case 72: if (selected > 0) selected--; break;
         case 80: if (selected + 1 < count) selected++; break;

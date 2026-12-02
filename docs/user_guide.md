@@ -27,29 +27,35 @@ haśle pojawia się komunikat z numerem próby; po 3 nieudanych próbach system
 kończy pracę. `Esc` kończy pracę od razu. Logowania i wylogowania są zapisywane
 w `/tmp/stud_sys.log`.
 
+Ekrany wyglądają jak programy Borlanda z Turbo Vision: niebieski pulpit
+z rastrem, szary pasek menu u góry, status line u dołu (klawisz na czerwono,
+np. `Esc Koniec`), okna z podwójną ramką, ikoną `[■]` i cieniem, dialogi
+na szaro z zielonymi przyciskami. Zaznaczony przycisk jest jaśniejszy
+i ujęty w `» «`.
+
 Po zalogowaniu widoczny jest **pulpit** - ekran główny systemu:
 
-- górny pasek: nazwa systemu, dzień tygodnia, data i zegar,
-- cztery kafelki odświeżane co sekundę:
+- górny pasek menu: nazwa systemu, dzień tygodnia, data i zegar,
+- cztery kafelki (okna na pulpicie) odświeżane co sekundę:
   - `BUDZIKI` - liczba aktywnych budzików i najbliższy z nich z odliczaniem,
   - `HARMONOGRAM RT` - aktywne zadania, kolejka i alarmy (alarm na czerwono),
   - `CZUJNIK IoT` - bieżąca wartość i stan alarmu, wykres ostatnich pomiarów
     (znaki ` .:-=+*#`, próbki poza progami na czerwono), min/max i progi alarmu,
   - `SYSTEM` - zalogowany operator i jego rola, czas pracy, numer węzła,
     liczba usług, bloki pamięci; `W` wylogowuje (powrót do ekranu logowania),
-- ikony aplikacji:
-  - `[1] Budzik` - lista budzików i formularz budzika,
-  - `[2] Demo IoT` - uruchamia symulowany czujnik i pokazuje jego pomiary w Stanie systemu,
-  - `[3] Stan systemu` - podgląd na żywo wszystkich zadań schedulera RT,
+- dialog `APLIKACJE` z przyciskami:
+  - `1 Budzik` - lista budzików i formularz budzika,
+  - `2 Demo IoT` - uruchamia symulowany czujnik i pokazuje jego pomiary w Stanie systemu,
+  - `3 Stan systemu` - podgląd na żywo wszystkich zadań schedulera RT,
   - tylko dla administratora (nagłówek `APLIKACJE (+ moduly administratora)`):
-    - `[4] O systemie` - menu: podgląd ostatnich wpisów logu systemu
+    - `4 O systemie` - menu: podgląd ostatnich wpisów logu systemu
       (`/tmp/stud_sys.log`: logowania, koniec pracy) albo informacje o systemie
       (węzeł, usługi, zlecenia w agendzie, bloki pamięci); `Esc` zamyka podgląd,
       kolejny `Esc` wraca na pulpit,
-    - `[5] MQTT` - konfiguracja i połączenie publikacji pomiarów do brokera,
-- pod ikonami opis zaznaczonej aplikacji, na dole pasek z klawiszami.
+    - `5 MQTT` - konfiguracja i połączenie publikacji pomiarów do brokera,
+- pod przyciskami opis zaznaczonej aplikacji, na dole status line z klawiszami.
 
-Na pulpicie: strzałki lub `Tab` - wybór ikony, `Enter` - otwarcie, `1`-`3` (administrator `1`-`5`) -
+Na pulpicie: strzałki lub `Tab` - wybór przycisku, `Enter` - otwarcie, `1`-`3` (administrator `1`-`5`) -
 otwarcie od razu, `Esc` - zakończenie pracy. Po powrocie z aplikacji zaznaczenie
 zostaje na niej, więc `Enter` otwiera ją ponownie.
 
@@ -210,7 +216,7 @@ Użyj `Esc`.
 
 ### Nie widzę innych modułów
 
-To jest zamierzone. Program działa w trybie prezentacyjnym: pulpit pokazuje ikony `Budzik`, `Demo IoT` i `Stan systemu`, a pozostałe moduły (np. `MQTT Publisher`) zostają w kodzie.
+To jest zamierzone. Program działa w trybie prezentacyjnym: pulpit pokazuje przyciski `Budzik`, `Demo IoT` i `Stan systemu`, a pozostałe moduły (np. `MQTT Publisher`) zostają w kodzie.
 
 ### Alarm pojawił się od razu po zapisaniu budzika
 

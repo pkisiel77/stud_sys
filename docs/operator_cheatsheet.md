@@ -12,13 +12,15 @@ Na starcie ekran logowania. Operator `student` jest podpowiedziany - wpisz hasł
 
 ## Pulpit (ekran startowy)
 
-Kafelki: `BUDZIKI`, `HARMONOGRAM RT`, `CZUJNIK IoT`, `SYSTEM` (na żywo).
-Ikony aplikacji:
+Wygląd w stylu Turbo Vision. Kafelki: `BUDZIKI`, `HARMONOGRAM RT`,
+`CZUJNIK IoT`, `SYSTEM` (na żywo). Dialog `APLIKACJE`:
 
-- `[1] Budzik`
-- `[2] Demo IoT`
-- `[3] Stan systemu`
-- `[4] O systemie`, `[5] MQTT` - tylko administrator (`admin` / `admin`)
+- `1 Budzik`
+- `2 Demo IoT`
+- `3 Stan systemu`
+- `4 O systemie`, `5 MQTT` - tylko administrator (`admin` / `admin`)
+
+Status line na dole podpowiada klawisze (klawisz na czerwono).
 
 Strzałki / `Tab` - wybór, `Enter` - otwarcie, `1`-`3` - skrót,
 `N` - nowy budzik, `S` - czujnik wł./wył., `R` - przerysowanie, `Z` - zdarzenia,
