@@ -9,6 +9,7 @@
 #include "desktop.h"
 #include "sparkline.h"
 #include "powiadom.h"
+#include "rtlog.h"
 #include "ui_wpis.h"
 
 #define DESK_MAX_WIDTH 100  /* szerzej nie rozciagamy kafelkow */
@@ -342,6 +343,58 @@ static void desk_events(const struct desktop_app apps[], int n, int sel)
     powiadom_przeczytane();
 }
 
+/* Okno dziennika harmonogramu RT (rtlog.h) nad pulpitem. */
+static void desk_rtlog_draw(int wymus)
+{
+    static const char *rodzaj[4] = {L_DESK_RTLOG_KINDS};
+    static time_t ostatnio = 0;
+    char rows[RTLOG_MAX + 1][RTLOG_NAME + 64];
+    char *w[RTLOG_MAX + 2];
+    time_t now = time(NULL);
+    int i, n, width, xp, yp;
+
+    if (!wymus && now == ostatnio) return;
+    ostatnio = now;
+    desk_draw(desk_apps_cur, desk_n_cur, desk_sel_cur, now);
+    snprintf(rows[0], sizeof(rows[0]), L_DESK_RTLOG_HEAD, rtlog_suma(RTLOG_DODANO),
+             rtlog_suma(RTLOG_KOLEJKA), rtlog_suma(RTLOG_USUNIETO));
+    w[0] = rows[0];
+    n = rtlog_liczba();
+    if (n > MY_MAX - 7) n = MY_MAX - 7;
+    if (n < 0) n = 0;
+    for (i = 0; i < n; i++) {
+        const struct rtlog_wpis *e = rtlog_wpis(i);
+        struct tm *t = localtime(&e->czas);
+        int k = e->rodzaj >= 0 && e->rodzaj < 4 ? e->rodzaj : 3;
+        char ile[16] = "";
+        if (e->ile > 1) snprintf(ile, sizeof(ile), " x%u", e->ile);
+        snprintf(rows[i + 1], sizeof(rows[i + 1]), "%02d:%02d:%02d  %s  %-*s p%-3d%s",
+                 t->tm_hour, t->tm_min, t->tm_sec, rodzaj[k], RTLOG_NAME - 1, e->nazwa,
+                 e->prior, ile);
+        w[i + 1] = rows[i + 1];
+    }
+    if (n == 0) {
+        snprintf(rows[1], sizeof(rows[1]), "%s", L_DESK_RTLOG_NONE);
+        w[1] = rows[1];
+        n = 1;
+    }
+    w[n + 1] = "<Esc>";
+    width = 60;
+    if (width > MX_MAX - 7) width = MX_MAX - 7;
+    xp = (MX_MAX + 1 - width) / 2;
+    yp = 2;
+    ui_rysuj_okno(yp, xp, yp + n + 3, xp + width, L_DESK_RTLOG, w, n + 2, -1, 2);
+    term_flush();
+}
+
+static void desk_rtlog(const struct desktop_app apps[], int n, int sel)
+{
+    int ch;
+    desk_apps_cur = apps; desk_n_cur = n; desk_sel_cur = sel;
+    ch = ui_czekaj_klawisz(desk_rtlog_draw);
+    if (ch == SPEC) GET_char();
+}
+
 /* Szybkie akcje: klawisz obsluzony -> 1. */
 static int desk_action(int key, const struct desktop_app apps[], int n, int sel)
 {
@@ -356,6 +409,9 @@ static int desk_action(int key, const struct desktop_app apps[], int n, int sel)
         return 1;
     case 'z': case 'Z':
         desk_events(apps, n, sel);
+        return 1;
+    case 'h': case 'H':
+        desk_rtlog(apps, n, sel);
         return 1;
     case 'r': case 'R':
         return 1;

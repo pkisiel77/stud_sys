@@ -120,6 +120,12 @@ Powiązane funkcje (`scheduler.c`, deklaracje w `scheduler.h` i `blank/sys_dekl.
 - `check_queue()`
 - `cancel_serv()`
 
+Dziennik RT (`rtlog.c`): `insert_to_agenda()`, `insert_to_queue()` i
+`free_service()` zapisują zdarzenia (dodano / gotowe / usunięto / brak miejsca)
+w pierścieniowym buforze `RTLOG_MAX` wpisów; kolejne aktywacje tego samego
+zlecenia składają się w jeden wpis z licznikiem. Pulpit pokazuje dziennik pod
+klawiszem `H`. Moduł nie zależy od terminala - test w `tests/test_rtlog.c`.
+
 ## Pamięć i cykl życia rekordu
 
 Rekordy usług są alokowane dynamicznie.
@@ -253,6 +259,7 @@ To były źródła migania i problemów z interfejsem w ostatnich iteracjach.
 - `core.c` - start systemu i główne menu
 - `core.h` - wspólny stan aplikacji dla modułów (`Service`, kolory `attr`/`at_wpis`, `X_time`, ...)
 - `scheduler.c` - scheduler RT: agenda `SysA`, kolejka `SysQ`, cykl życia rekordów
+- `rtlog.c` - dziennik zdarzeń harmonogramu RT
 - `zlecenia.c` - wspólne formularze i decyzje modułów usług (`dane_agendy()`, `decyzje_run()`, ...)
 - `konfig.c` - definicja usług
 - `blank/sys_dekl.h` - struktury `Service` i `agenda`

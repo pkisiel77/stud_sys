@@ -49,7 +49,7 @@ desktopu:
 Aplikację wybiera się strzałkami lub `Tab` i otwiera `Enter`, albo od razu
 klawiszem `1`-`3`. Szybkie akcje: `N` - nowy budzik (formularz na pulpicie),
 `S` - czujnik IoT wł./wył., `R` - przerysowanie ekranu, `Z` - dziennik
-zdarzeń. Zdarzenia (budzik, alarm czujnika, akcje) pokazują się jako baner
+zdarzeń, `H` - dziennik harmonogramu RT. Zdarzenia (budzik, alarm czujnika, akcje) pokazują się jako baner
 na dolnym pasku, a licznik nieprzeczytanych na górnym.
 `Esc` na pulpicie kończy pracę systemu. Scheduler pracuje
 w tle także wtedy, gdy pulpit czeka na klawisz.
@@ -263,6 +263,7 @@ sudo apt-get install libpaho-mqtt-dev
 - `desktop.c` - pulpit (ekran startowy): kafelki stanu i ikony aplikacji
 - `sparkline.c` - historia pomiarów i wykres ASCII w kafelku czujnika
 - `powiadom.c` - dziennik zdarzeń systemu (powiadomienia na pulpicie)
+- `rtlog.c` - dziennik harmonogramu RT (zdarzenia agendy i kolejki)
 - `core.h` - wspólny stan aplikacji dla modułów (usługa, kolory, pasek statusu)
 - `scheduler.c` - scheduler RT (agenda, kolejka)
 - `zlecenia.c` - wspólne formularze i decyzje modułów usług
