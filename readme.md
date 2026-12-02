@@ -32,13 +32,19 @@ W praktyce system pozwala:
 
 ## Aktualny widok programu
 
-Po starcie system pokazuje **pulpit** (`desktop.c`) - ekran główny w stylu
+Po starcie system pokazuje **ekran logowania** (`login.c`). Konta
+demonstracyjne (`konta.c`): `student` / `st` (operator, podpowiedziany - wystarczy
+wpisać hasło) i `admin` / `admin` (administrator). `Tab` przełącza pole,
+`Enter` loguje, `Esc` kończy pracę; po 3 nieudanych próbach system się zamyka.
+Logowania i wylogowania trafiają do `/tmp/stud_sys.log`.
+
+Po zalogowaniu widać **pulpit** (`desktop.c`) - ekran główny w stylu
 desktopu:
 
 - górny pasek z nazwą systemu, datą i zegarem,
 - kafelki stanu odświeżane co sekundę: `BUDZIKI` (liczba i najbliższy budzik
   z odliczaniem), `HARMONOGRAM RT` (aktywne zadania, kolejka, alarmy),
-  `CZUJNIK IoT` (wartość, alarm, wykres ostatnich pomiarów, progi), `SYSTEM` (czas pracy, węzeł, pamięć),
+  `CZUJNIK IoT` (wartość, alarm, wykres ostatnich pomiarów, progi), `SYSTEM` (operator, czas pracy, węzeł, pamięć; `W` wylogowuje),
 - ikony aplikacji - repo jest ustawione w tryb prezentacyjny, więc widoczne są
   tylko:
   - `[1] Budzik`
@@ -264,6 +270,7 @@ sudo apt-get install libpaho-mqtt-dev
 - `sparkline.c` - historia pomiarów i wykres ASCII w kafelku czujnika
 - `powiadom.c` - dziennik zdarzeń systemu (powiadomienia na pulpicie)
 - `rtlog.c` - dziennik harmonogramu RT (zdarzenia agendy i kolejki)
+- `login.c`, `konta.c` - ekran logowania, konta operatorów i bieżąca sesja
 - `core.h` - wspólny stan aplikacji dla modułów (usługa, kolory, pasek statusu)
 - `scheduler.c` - scheduler RT (agenda, kolejka)
 - `zlecenia.c` - wspólne formularze i decyzje modułów usług

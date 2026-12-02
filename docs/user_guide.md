@@ -13,7 +13,21 @@ System pozwala:
 
 ## 2. Co widzi użytkownik po uruchomieniu
 
-Po starcie programu widoczny jest **pulpit** - ekran główny systemu:
+Najpierw **ekran logowania**. Konta demonstracyjne:
+
+| Operator  | Hasło   | Rola          |
+|-----------|---------|---------------|
+| `student` | `st`    | operator      |
+| `admin`   | `admin` | administrator |
+
+Operator `student` jest wpisany od razu, a kursor stoi w polu hasła. `Tab`
+(albo strzałki) przełącza pole; pierwszy wpisany znak zastępuje podpowiedź.
+`Enter` w polu operatora przechodzi do hasła, w polu hasła loguje. Po błędnym
+haśle pojawia się komunikat z numerem próby; po 3 nieudanych próbach system
+kończy pracę. `Esc` kończy pracę od razu. Logowania i wylogowania są zapisywane
+w `/tmp/stud_sys.log`.
+
+Po zalogowaniu widoczny jest **pulpit** - ekran główny systemu:
 
 - górny pasek: nazwa systemu, dzień tygodnia, data i zegar,
 - cztery kafelki odświeżane co sekundę:
@@ -21,7 +35,8 @@ Po starcie programu widoczny jest **pulpit** - ekran główny systemu:
   - `HARMONOGRAM RT` - aktywne zadania, kolejka i alarmy (alarm na czerwono),
   - `CZUJNIK IoT` - bieżąca wartość i stan alarmu, wykres ostatnich pomiarów
     (znaki ` .:-=+*#`, próbki poza progami na czerwono), min/max i progi alarmu,
-  - `SYSTEM` - czas pracy, numer węzła, liczba usług, bloki pamięci,
+  - `SYSTEM` - zalogowany operator i jego rola, czas pracy, numer węzła,
+    liczba usług, bloki pamięci; `W` wylogowuje (powrót do ekranu logowania),
 - trzy ikony aplikacji:
   - `[1] Budzik` - lista budzików i formularz budzika,
   - `[2] Demo IoT` - uruchamia symulowany czujnik i pokazuje jego pomiary w Stanie systemu,

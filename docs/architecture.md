@@ -25,7 +25,8 @@ Przebieg startu:
 2. `open_sys()` buduje konfigurację usług przez `set_services()`.
 3. `open_sys()` zeruje agendę i kolejkę przez `scheduler_init()` (`scheduler.c`) i inicjalizuje rekordy startowe `agenda` dla usług RT.
 4. lista aplikacji jest budowana przez `build_presentation_menu()`, a ikony pulpitu opisuje tablica `desk_apps[]`.
-5. `desktop_run()` (`desktop.c`) pokazuje pulpit i zwraca wybraną aplikację; wejście w usługę kieruje do `raporty(...)`.
+5. `login_run()` (`login.c`) pokazuje ekran logowania; dane sprawdza `konto_zaloguj()` (`konta.c`). Brak logowania (Esc, 3 nieudane próby) kończy pracę.
+6. `desktop_run()` (`desktop.c`) pokazuje pulpit i zwraca wybraną aplikację; wejście w usługę kieruje do `raporty(...)`. `DESKTOP_LOGOUT` (klawisz `W`) kończy sesję i wraca do kroku 5.
 
 W aktualnym trybie prezentacyjnym menu pokazuje tylko:
 
@@ -260,6 +261,7 @@ To były źródła migania i problemów z interfejsem w ostatnich iteracjach.
 - `core.h` - wspólny stan aplikacji dla modułów (`Service`, kolory `attr`/`at_wpis`, `X_time`, ...)
 - `scheduler.c` - scheduler RT: agenda `SysA`, kolejka `SysQ`, cykl życia rekordów
 - `rtlog.c` - dziennik zdarzeń harmonogramu RT
+- `login.c` - ekran logowania przed pulpitem; `konta.c` - konta i sesja operatora (bez terminala, test `tests/test_konta.c`)
 - `zlecenia.c` - wspólne formularze i decyzje modułów usług (`dane_agendy()`, `decyzje_run()`, ...)
 - `konfig.c` - definicja usług
 - `blank/sys_dekl.h` - struktury `Service` i `agenda`
