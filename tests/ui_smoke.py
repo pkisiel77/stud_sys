@@ -24,10 +24,10 @@ COLS, ROWS = 100, 36
 KEYS = {"ENTER": b"\r", "ESC": b"\x1b", "TAB": b"\t", "BS": b"\x7f", "DOWN": b"\x1b[B", "UP": b"\x1b[A"}
 
 TXT = {
-    "PL": {"login": "LOGOWANIE", "zle_haslo": "Bledny operator lub haslo (proba 1 z 3)", "blokada": "Za duzo nieudanych prob", "operator": "Operator: student (operator)", "menu": "PULPIT", "budzik": "Budzik", "kafel": "Najblizszy: ", "iot_on": "Wartosc:", "iot_off": "Czujnik wylaczony", "pow_on": "Czujnik IoT wlaczony", "pasek": "Esc: koniec", "dziennik": "ZDARZENIA", "rtlog": "DZIENNIK HARMONOGRAMU RT", "rt_dodano": "+ dodano", "lista": "LISTA BUDZIKOW",
+    "PL": {"login": "LOGOWANIE", "ikony3": "1-3: aplik.", "ikony5": "1-5: aplik.", "o_systemie": "O systemie", "info": "Zlecenia w agendzie", "mqtt": "MQTT PUBLISHER", "zle_haslo": "Bledny operator lub haslo (proba 1 z 3)", "blokada": "Za duzo nieudanych prob", "operator": "Operator: student (operator)", "menu": "PULPIT", "budzik": "Budzik", "kafel": "Najblizszy: ", "iot_on": "Wartosc:", "iot_off": "Czujnik wylaczony", "pow_on": "Czujnik IoT wlaczony", "pasek": "Esc: koniec", "dziennik": "ZDARZENIA", "rtlog": "DZIENNIK HARMONOGRAMU RT", "rt_dodano": "+ dodano", "lista": "LISTA BUDZIKOW",
            "dodaj": "+++ Dodaj nowy budzik +++", "nowy": "Wpisz do agendy",
            "usun": "Usun budzik", "stan": "STAN SYSTEMU"},
-    "EN": {"login": "LOGIN", "zle_haslo": "Wrong operator or password (try 1 of 3)", "blokada": "Too many failed attempts", "operator": "Operator: student (operator)", "menu": "DESKTOP", "budzik": "Alarm", "kafel": "Next: ", "iot_on": "Value:", "iot_off": "Sensor is off", "pow_on": "IoT sensor started", "pasek": "Esc: quit", "dziennik": "EVENTS", "rtlog": "RT SCHEDULER LOG", "rt_dodano": "+ added", "lista": "ALARM LIST",
+    "EN": {"login": "LOGIN", "ikony3": "1-3: app", "ikony5": "1-5: app", "o_systemie": "About", "info": "Agenda tasks", "mqtt": "MQTT PUBLISHER", "zle_haslo": "Wrong operator or password (try 1 of 3)", "blokada": "Too many failed attempts", "operator": "Operator: student (operator)", "menu": "DESKTOP", "budzik": "Alarm", "kafel": "Next: ", "iot_on": "Value:", "iot_off": "Sensor is off", "pow_on": "IoT sensor started", "pasek": "Esc: quit", "dziennik": "EVENTS", "rtlog": "RT SCHEDULER LOG", "rt_dodano": "+ added", "lista": "ALARM LIST",
            "dodaj": "+++ Add new alarm +++", "nowy": "Save to agenda",
            "usun": "Delete alarm", "stan": "SYSTEM STATUS"},
 }
@@ -138,6 +138,7 @@ def main():
         prog.wait_for(t["menu"])
         prog.wait_for(t["budzik"])
         prog.wait_for(t["operator"])
+        prog.wait_for(t["ikony3"])    # student: bez modulow administratora
 
         # Budzik: pusta lista
         prog.key("ENTER")
@@ -235,6 +236,36 @@ def main():
             fail("program nie zakonczyl sie po Esc na ekranie logowania", prog)
         if not os.WIFEXITED(status) or os.WEXITSTATUS(status) != 0:
             fail(f"zly kod wyjscia: {status}", prog)
+    finally:
+        prog.kill()
+
+    # admin: ikony O systemie i MQTT
+    prog = Program(binary, home)
+    try:
+        prog.wait_for(t["login"])
+        prog.key("TAB")
+        prog.type("admin")            # pierwszy znak zastepuje "student"
+        prog.key("ENTER")
+        prog.type("admin")
+        prog.key("ENTER")
+        prog.wait_for(t["ikony5"])
+        prog.wait_for(t["o_systemie"])
+        prog.type("4")                # O systemie -> Informacje o systemie
+        prog.key("DOWN")
+        prog.key("ENTER")
+        prog.wait_for(t["info"])
+        prog.key("ESC")               # zamyka podglad
+        prog.wait_gone(t["info"])
+        prog.key("ESC")               # zamyka menu -> pulpit
+        prog.wait_for(t["ikony5"])
+        prog.type("5")                # MQTT
+        prog.wait_for(t["mqtt"])
+        prog.key("ESC")
+        prog.wait_for(t["ikony5"])
+        prog.key("ESC")
+        status = prog.wait_exit()
+        if status is None or not os.WIFEXITED(status) or os.WEXITSTATUS(status) != 0:
+            fail(f"admin: zly kod wyjscia: {status}", prog)
     finally:
         prog.kill()
 

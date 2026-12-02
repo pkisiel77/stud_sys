@@ -28,11 +28,18 @@ Przebieg startu:
 5. `login_run()` (`login.c`) pokazuje ekran logowania; dane sprawdza `konto_zaloguj()` (`konta.c`). Brak logowania (Esc, 3 nieudane próby) kończy pracę.
 6. `desktop_run()` (`desktop.c`) pokazuje pulpit i zwraca wybraną aplikację; wejście w usługę kieruje do `raporty(...)`. `DESKTOP_LOGOUT` (klawisz `W`) kończy sesję i wraca do kroku 5.
 
-W aktualnym trybie prezentacyjnym menu pokazuje tylko:
+W aktualnym trybie prezentacyjnym pulpit pokazuje każdemu operatorowi:
 
 - `Budzik`
 - `Demo IoT: czujnik symulowany`
 - `-- Stan systemu --`
+
+a administratorowi (`konto_rola() == ROLA_ADMIN`) także `O systemie...`
+(`admin.c`) i `MQTT Publisher` (`mqtt_pub.c`). `build_presentation_menu()`
+dopisuje je na końcu (szuka usług po `decyzje`), a `core.c` przycina liczbę
+ikon do `DESK_APPS_USER` dla zwykłego operatora. `O systemie` rysuje własne
+okna (`ui_wpis.h`, jak Budzik i MQTT): menu i podgląd odświeżany co sekundę
+(ostatnie wpisy `/tmp/stud_sys.log`, informacje o węźle, agendzie i pamięci).
 
 Przełącznik tekst/grafika pozostaje elementem historycznych backendów. Wersja
 `ncurses` działa wyłącznie w trybie tekstowym i nie pokazuje tego przełącznika.

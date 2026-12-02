@@ -82,14 +82,16 @@
 #define L_CORE_MENU_IOT_DEMO      " Demo IoT: simulated sensor"
 
 /* ===== Admin module ===== */
-#define L_ADMIN_ERR_ADDR_MISMATCH " Address mismatch in RAP_ZM(d=%p dp=%p). <Ent> "
-#define L_ADMIN_MENU_BROWSE_LOG   "Browse log.dat file"
+#define L_ADMIN_MENU_BROWSE_LOG   "Browse system log"
 #define L_ADMIN_MENU_SYS_INFO     "System info"
 #define L_ADMIN_MENU_TITLE        " SELECT OPTION "
-#define L_ADMIN_ERR_LOG_OPEN      "+ Log open error: %s"
-#define L_ADMIN_LOG_HEADER        "+ --- Log: %s ---"
-#define L_ADMIN_SYS_INFO_TITLE    "+ System info"
-#define L_ADMIN_SYS_INFO_LINE     "+ System: Linux/Unix (ncurses)"
+#define L_ADMIN_ERR_LOG_OPEN      "Log open error: %s"
+#define L_ADMIN_SYS_INFO_LINE     "System: Linux/Unix (ncurses)"
+#define L_ADMIN_INFO_NODE         "Node: %d, services: %d"
+#define L_ADMIN_INFO_AGENDA       "Agenda tasks: %d of %d"
+#define L_ADMIN_INFO_MEM          "Memory blocks: %d"
+#define L_ADMIN_INFO_LOG          "System log: %s"
+#define L_ADMIN_LOG_EMPTY         "Log is empty"
 
 /* ===== Agenda reports (sprawdz / sys_rap) ===== */
 #define L_RAP_DATE_PREFIX         " Date %02d.%02d.%02d "
@@ -382,6 +384,11 @@
 #define L_DESK_DESC_BUDZIK  "Alarm - list, add and edit alarms"
 #define L_DESK_DESC_IOT     "IoT demo - start the simulated sensor and watch it live"
 #define L_DESK_DESC_STATUS  "System status - live view of the RT scheduler"
+#define L_DESK_ICON_ADMIN   "About"
+#define L_DESK_ICON_MQTT    "MQTT"
+#define L_DESK_DESC_ADMIN   "About system - log viewer and system info (administrator)"
+#define L_DESK_DESC_MQTT    "MQTT - publish sensor readings to a broker (administrator)"
+#define L_DESK_APPS_ADMIN   " APPLICATIONS  (+ administrator modules)"
 /* ===== Notifications (powiadom.c) ===== */
 #define L_POW_BUDZ_RING     "Alarm %02d:%02d: %s"
 #define L_POW_BUDZ_SAVED    "Alarm set for %02d:%02d: %s"
@@ -397,7 +404,7 @@
 #define L_DESK_RTLOG_HEAD   "added %lu  ready %lu  removed %lu"
 #define L_DESK_RTLOG_NONE   "No scheduler events yet"
 #define L_DESK_RTLOG_KINDS  "+ added  ", "> ready  ", "- removed", "! full   "
-#define L_DESK_HELP         " <->/Enter: select  1-3: app  N: new alarm  S: sensor  Z: events  Esc: quit"
+#define L_DESK_HELP         " <->/Enter: select  1-%d: app  N: new alarm  S: sensor  Z: events  Esc: quit"
 
 #else /* LANG_PL — default */
 
@@ -445,6 +452,11 @@
 #define L_DESK_DESC_BUDZIK  "Budzik - lista, dodawanie i edycja budzikow"
 #define L_DESK_DESC_IOT     "Demo IoT - uruchomienie symulowanego czujnika i podglad na zywo"
 #define L_DESK_DESC_STATUS  "Stan systemu - podglad harmonogramu RT na zywo"
+#define L_DESK_ICON_ADMIN   "O systemie"
+#define L_DESK_ICON_MQTT    "MQTT"
+#define L_DESK_DESC_ADMIN   "O systemie - przeglad logu i informacje (administrator)"
+#define L_DESK_DESC_MQTT    "MQTT - publikacja pomiarow do brokera (administrator)"
+#define L_DESK_APPS_ADMIN   " APLIKACJE  (+ moduly administratora)"
 /* ===== Powiadomienia (powiadom.c) ===== */
 #define L_POW_BUDZ_RING     "Budzik %02d:%02d: %s"
 #define L_POW_BUDZ_SAVED    "Ustawiono budzik na %02d:%02d: %s"
@@ -460,7 +472,7 @@
 #define L_DESK_RTLOG_HEAD   "dodane %lu  gotowe %lu  usuniete %lu"
 #define L_DESK_RTLOG_NONE   "Brak zdarzen harmonogramu"
 #define L_DESK_RTLOG_KINDS  "+ dodano ", "> gotowe ", "- usunieto", "! brak msc"
-#define L_DESK_HELP         " <-> Enter: wybor  1-3: aplik.  N: budzik  S: czujnik  Z: zdarzenia  Esc: koniec"
+#define L_DESK_HELP         " <-> Enter: wybor  1-%d: aplik.  N: budzik  S: czujnik  Z: zdarzenia  Esc: koniec"
 
 /* ===== Budzik ===== */
 #define L_BUDZ_MAIN_TITLE    " BUDZIK: <Ent> - wylaczenie sygnalu; <Esc> - usuniecie monitu "
@@ -534,14 +546,16 @@
 #define L_CORE_MENU_IOT_DEMO      " Demo IoT: czujnik symulowany"
 
 /* ===== Admin ===== */
-#define L_ADMIN_ERR_ADDR_MISMATCH " Niezgodnosc adresow w RAP_ZM(d=%p dp=%p). <Ent> "
-#define L_ADMIN_MENU_BROWSE_LOG   "Przegladanie pliku log.dat"
+#define L_ADMIN_MENU_BROWSE_LOG   "Przegladanie logu systemu"
 #define L_ADMIN_MENU_SYS_INFO     "Informacje o systemie"
 #define L_ADMIN_MENU_TITLE        " WYBIERZ OPCJE "
-#define L_ADMIN_ERR_LOG_OPEN      "+ Blad otwarcia logu: %s"
-#define L_ADMIN_LOG_HEADER        "+ --- Log: %s ---"
-#define L_ADMIN_SYS_INFO_TITLE    "+ Informacje o systemie"
-#define L_ADMIN_SYS_INFO_LINE     "+ System: Linux/Unix (ncurses)"
+#define L_ADMIN_ERR_LOG_OPEN      "Blad otwarcia logu: %s"
+#define L_ADMIN_SYS_INFO_LINE     "System: Linux/Unix (ncurses)"
+#define L_ADMIN_INFO_NODE         "Wezel: %d, uslugi: %d"
+#define L_ADMIN_INFO_AGENDA       "Zlecenia w agendzie: %d z %d"
+#define L_ADMIN_INFO_MEM          "Bloki pamieci: %d"
+#define L_ADMIN_INFO_LOG          "Log systemu: %s"
+#define L_ADMIN_LOG_EMPTY         "Log jest pusty"
 
 /* ===== Raporty agendy (sprawdz / sys_rap) ===== */
 #define L_RAP_DATE_PREFIX         " Dnia %02d.%02d.%02d "

@@ -37,13 +37,19 @@ Po zalogowaniu widoczny jest **pulpit** - ekran główny systemu:
     (znaki ` .:-=+*#`, próbki poza progami na czerwono), min/max i progi alarmu,
   - `SYSTEM` - zalogowany operator i jego rola, czas pracy, numer węzła,
     liczba usług, bloki pamięci; `W` wylogowuje (powrót do ekranu logowania),
-- trzy ikony aplikacji:
+- ikony aplikacji:
   - `[1] Budzik` - lista budzików i formularz budzika,
   - `[2] Demo IoT` - uruchamia symulowany czujnik i pokazuje jego pomiary w Stanie systemu,
   - `[3] Stan systemu` - podgląd na żywo wszystkich zadań schedulera RT,
+  - tylko dla administratora (nagłówek `APLIKACJE (+ moduly administratora)`):
+    - `[4] O systemie` - menu: podgląd ostatnich wpisów logu systemu
+      (`/tmp/stud_sys.log`: logowania, koniec pracy) albo informacje o systemie
+      (węzeł, usługi, zlecenia w agendzie, bloki pamięci); `Esc` zamyka podgląd,
+      kolejny `Esc` wraca na pulpit,
+    - `[5] MQTT` - konfiguracja i połączenie publikacji pomiarów do brokera,
 - pod ikonami opis zaznaczonej aplikacji, na dole pasek z klawiszami.
 
-Na pulpicie: strzałki lub `Tab` - wybór ikony, `Enter` - otwarcie, `1`-`3` -
+Na pulpicie: strzałki lub `Tab` - wybór ikony, `Enter` - otwarcie, `1`-`3` (administrator `1`-`5`) -
 otwarcie od razu, `Esc` - zakończenie pracy. Po powrocie z aplikacji zaznaczenie
 zostaje na niej, więc `Enter` otwiera ją ponownie.
 

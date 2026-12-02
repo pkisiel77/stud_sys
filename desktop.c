@@ -130,12 +130,13 @@ static const struct pow_zdarzenie *desk_banner_event(time_t now)
 }
 
 /* Dolny pasek: baner najnowszego zdarzenia albo podpowiedz klawiszy. */
-static void desk_bottom_bar(time_t now)
+static void desk_bottom_bar(time_t now, int n)
 {
     const struct pow_zdarzenie *z = desk_banner_event(now);
     char line[160];
     if (z == NULL) {
-        term_printf(MY_MAX, 0, DESK_BAR, "%-*.*s", MX_MAX + 1, MX_MAX + 1, L_DESK_HELP);
+        snprintf(line, sizeof(line), L_DESK_HELP, n);
+        term_printf(MY_MAX, 0, DESK_BAR, "%-*.*s", MX_MAX + 1, MX_MAX + 1, line);
         return;
     }
     {
@@ -252,7 +253,8 @@ static void desk_icons(int y, int x0, int width, const struct desktop_app apps[]
     if (n <= 0) return;
     gap = (width - n * w) / (n + 1);
     if (gap < 1) { gap = 1; w = (width - (n + 1)) / n; }
-    term_printf(y, x0, DESK_BG, "%-*.*s", width, width, L_DESK_APPS);
+    term_printf(y, x0, DESK_BG, "%-*.*s", width, width,
+                konto_rola() == ROLA_ADMIN ? L_DESK_APPS_ADMIN : L_DESK_APPS);
     y++;
     for (i = 0, x = x0 + gap; i < n; i++, x += w + gap) {
         unsigned int at = i == sel ? DESK_SEL : DESK_ICON;
@@ -285,7 +287,7 @@ static void desk_draw(const struct desktop_app apps[], int n, int sel, time_t no
     desk_tiles(y, x0, width, &d, now);
     y += 2 * (DESK_TILE_H + 1) + 1;
     desk_icons(y, x0, width, apps, n, sel);
-    desk_bottom_bar(now);
+    desk_bottom_bar(now, n);
 }
 
 static void desk_render(const struct desktop_app apps[], int n, int sel, time_t now)

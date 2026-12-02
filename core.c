@@ -21,6 +21,7 @@ unsigned int attr_title = TERM_WHITE | MTERM_HILIGHT | TERM_BLUE_BG | TERM_FLUSH
 #include "desktop.h"    /* pulpit - ekran startowy */
 #include "login.h"      /* ekran logowania przed pulpitem */
 #include "konta.h"
+#include "admin.h"      /* dec_admin - ikona O systemie */
 /* ----------------------------------------------------------- */
 static int open_sys(void);
 /* ------------------------------------------------------------ */
@@ -38,14 +39,18 @@ static int build_presentation_menu(char* menu_view[], int menu_map[], char* grap
 static int zaloguj(void);
 /* ---------------------------------------------------------------- */
 /* Ikony pulpitu w kolejnosci pozycji menu prezentacyjnego
-   (build_presentation_menu: Budzik, Demo IoT, Stan systemu). */
+   (build_presentation_menu: Budzik, Demo IoT, Stan systemu, a dla
+   administratora takze O systemie i MQTT). */
 static const struct desktop_app desk_apps[] = {
     {L_DESK_ICON_BUDZIK, "( 12:00 )", L_DESK_DESC_BUDZIK},
     {L_DESK_ICON_IOT, "~/\\/\\/\\~", L_DESK_DESC_IOT},
     {L_DESK_ICON_STATUS, "[|||:|:||]", L_DESK_DESC_STATUS},
+    {L_DESK_ICON_ADMIN, "( i )", L_DESK_DESC_ADMIN},
+    {L_DESK_ICON_MQTT, "((o)) >>", L_DESK_DESC_MQTT},
 };
 
 #define DESK_APPS_N ((int)(sizeof(desk_apps) / sizeof(desk_apps[0])))
+#define DESK_APPS_USER 3  /* ikony kazdego operatora; dalsze - tylko administrator */
 
 /*******************************************************************/
 
@@ -77,13 +82,15 @@ int main(int argc, char* argv[])
     Ret = 0;
     l_poz_menu = visible_options - 1;
     MYR_MAX = MY_MAX - 1;
-    l_poz_menu = visible_options;
-    if (l_poz_menu > DESK_APPS_N) l_poz_menu = DESK_APPS_N; /* ikona na kazda pozycje menu */
+    if (visible_options > DESK_APPS_N) visible_options = DESK_APPS_N; /* ikona na kazda pozycje menu */
     Yz_max_graf = Y_MAX_graf;
     if (if_graf != 0) if_graf = otworz_graf_blank(0, 0, -1, -1, Yz_max_graf, TERM_WHITE | TERM_BLACK_BG);
     Ret = zaloguj() ? 0 : -1;
     while (Ret != -1)
     {
+        /* moduly administracyjne widzi tylko administrator */
+        l_poz_menu = konto_rola() == ROLA_ADMIN ? DESK_APPS_N : DESK_APPS_USER;
+        if (l_poz_menu > visible_options) l_poz_menu = visible_options;
         poz_menu = desktop_run(desk_apps, l_poz_menu, poz_menu);
         Ret = poz_menu;
         if (Ret == DESKTOP_LOGOUT)
@@ -170,7 +177,7 @@ static int zaloguj(void)
 
 static int build_presentation_menu(char* menu_view[], int menu_map[], char* graph_text)
 {
-    int idx = 0;
+    int idx = 0, i;
     menu_view[idx] = Menu[1];
     menu_map[idx] = 1;
     idx++;
@@ -180,6 +187,16 @@ static int build_presentation_menu(char* menu_view[], int menu_map[], char* grap
     menu_view[idx] = Menu[L_SYS];
     menu_map[idx] = L_SYS;
     idx++;
+    /* tylko dla administratora (DESK_APPS_USER): O systemie i MQTT */
+    for (i = 1; i < L_SYS; i++)
+    {
+        if (Serv[i]->decyzje == dec_admin || Serv[i]->decyzje == dec_mqtt)
+        {
+            menu_view[idx] = Menu[i];
+            menu_map[idx] = i;
+            idx++;
+        }
+    }
     (void)graph_text;
     menu_view[idx] = NULL;
     return idx;
