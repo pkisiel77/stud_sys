@@ -4,13 +4,17 @@
 
 To jest skrócona ściąga do obsługi systemu podczas pokazu lub testu.
 
-## Menu główne
+## Pulpit (ekran startowy)
 
-Widoczne pozycje:
+Kafelki: `BUDZIKI`, `HARMONOGRAM RT`, `CZUJNIK IoT`, `SYSTEM` (na żywo).
+Ikony aplikacji:
 
-- `Budzik`
-- `Demo IoT: czujnik symulowany`
-- `-- Stan systemu --`
+- `[1] Budzik`
+- `[2] Demo IoT`
+- `[3] Stan systemu`
+
+Strzałki / `Tab` - wybór, `Enter` - otwarcie, `1`-`3` - skrót,
+`Esc` - zakończenie pracy.
 
 ## Klawisze
 
@@ -72,5 +76,5 @@ Monity zaczynają się `Wyprzedzenie` minut przed Godziną. Godzina ustawiona zb
 ## Gdy coś pójdzie nie tak
 
 - brak wyjścia z okna: `Esc`
-- powrót do menu: `Esc` aż do menu głównego
+- powrót: `Esc` aż do pulpitu
 - chcesz tylko pokazać scheduler: wejdź w `-- Stan systemu --`

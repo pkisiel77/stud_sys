@@ -59,6 +59,7 @@ SRCS = core.c \
        ui_wpis.c \
        admin.c \
        sys_rap.c \
+       desktop.c \
        sprawdz.c \
        rap_bl.c \
        randf.c \

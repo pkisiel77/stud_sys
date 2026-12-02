@@ -18,6 +18,7 @@ unsigned int attr_title = TERM_WHITE | MTERM_HILIGHT | TERM_BLUE_BG | TERM_FLUSH
 #include "loc.h"
 #include "rap_bl.h"
 #include "scheduler.h"
+#include "desktop.h"    /* pulpit - ekran startowy */
 /* ----------------------------------------------------------- */
 static int open_sys(void);
 /* ------------------------------------------------------------ */
@@ -33,13 +34,22 @@ int y_shift = 0;
 static int ZapiszDoLog(char* sciezka, char* tryb);
 static int build_presentation_menu(char* menu_view[], int menu_map[], char* graph_text);
 /* ---------------------------------------------------------------- */
+/* Ikony pulpitu w kolejnosci pozycji menu prezentacyjnego
+   (build_presentation_menu: Budzik, Demo IoT, Stan systemu). */
+static const struct desktop_app desk_apps[] = {
+    {L_DESK_ICON_BUDZIK, "( 12:00 )", L_DESK_DESC_BUDZIK},
+    {L_DESK_ICON_IOT, "~/\\/\\/\\~", L_DESK_DESC_IOT},
+    {L_DESK_ICON_STATUS, "[|||:|:||]", L_DESK_DESC_STATUS},
+};
+
+#define DESK_APPS_N ((int)(sizeof(desk_apps) / sizeof(desk_apps[0])))
 
 /*******************************************************************/
 
 int main(int argc, char* argv[])
 {
     (void)argc; (void)argv;
-    int ret, Ret, l_poz_menu, y_logo = 3;
+    int ret, Ret, l_poz_menu;
     int poz_menu = 0; /* pozycja kursora w menu (Ret to numer uslugi) */
     char* graf_text[2] = {L_CORE_MODE_GRAPH, L_CORE_MODE_TEXT};
     char* menu_view[L_SYS + 3];
@@ -65,18 +75,12 @@ int main(int argc, char* argv[])
     l_poz_menu = visible_options - 1;
     MYR_MAX = MY_MAX - 1;
     l_poz_menu = visible_options;
+    if (l_poz_menu > DESK_APPS_N) l_poz_menu = DESK_APPS_N; /* ikona na kazda pozycje menu */
     Yz_max_graf = Y_MAX_graf;
     if (if_graf != 0) if_graf = otworz_graf_blank(0, 0, -1, -1, Yz_max_graf, TERM_WHITE | TERM_BLACK_BG);
     do
     {
-        term_fill(TERM_WHITE | TERM_BLUE_BG);
-        setcursor(nocursor);
-        {
-            int y_menu;
-            y_menu = MY_MAX - l_poz_menu - 10;
-            if (y_menu - (y_logo + 10) > 1) y_menu = y_logo + 11;
-            poz_menu = okno_menu(menu_view, l_poz_menu, poz_menu, attr, at_wpis, y_menu, 25, -1, L_CORE_MAIN_MENU_TITLE, 1);
-        }
+        poz_menu = desktop_run(desk_apps, l_poz_menu, poz_menu);
         Ret = poz_menu;
         if (Ret < 0)
         {

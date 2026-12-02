@@ -13,13 +13,23 @@ System pozwala:
 
 ## 2. Co widzi użytkownik po uruchomieniu
 
-Po starcie programu widoczne są trzy pozycje:
+Po starcie programu widoczny jest **pulpit** - ekran główny systemu:
 
-- `Budzik` - lista budzików i formularz budzika,
-- `Demo IoT: czujnik symulowany` - uruchamia symulowany czujnik i pokazuje jego pomiary w Stanie systemu,
-- `-- Stan systemu --` - podgląd na żywo wszystkich zadań schedulera RT.
+- górny pasek: nazwa systemu, dzień tygodnia, data i zegar,
+- cztery kafelki odświeżane co sekundę:
+  - `BUDZIKI` - liczba aktywnych budzików i najbliższy z nich z odliczaniem,
+  - `HARMONOGRAM RT` - aktywne zadania, kolejka i alarmy (alarm na czerwono),
+  - `CZUJNIK IoT` - bieżąca wartość, min/max i stan alarmu (gdy czujnik działa),
+  - `SYSTEM` - czas pracy, numer węzła, liczba usług, bloki pamięci,
+- trzy ikony aplikacji:
+  - `[1] Budzik` - lista budzików i formularz budzika,
+  - `[2] Demo IoT` - uruchamia symulowany czujnik i pokazuje jego pomiary w Stanie systemu,
+  - `[3] Stan systemu` - podgląd na żywo wszystkich zadań schedulera RT,
+- pod ikonami opis zaznaczonej aplikacji, na dole pasek z klawiszami.
 
-Po powrocie z dowolnej pozycji kursor zostaje na niej, więc `Enter` otwiera ją ponownie.
+Na pulpicie: strzałki lub `Tab` - wybór ikony, `Enter` - otwarcie, `1`-`3` -
+otwarcie od razu, `Esc` - zakończenie pracy. Po powrocie z aplikacji zaznaczenie
+zostaje na niej, więc `Enter` otwiera ją ponownie.
 
 ## 3. Sterowanie
 
@@ -113,7 +123,7 @@ W nagłówku jest liczba aktywnych zadań, długość kolejki i liczba alarmów,
 | `ALARM` | stan alarmu pomiaru |
 
 Pod tabelą są szczegóły zaznaczonego zadania. Klawisze: Góra/Dół - wybór zadania,
-`PgUp/PgDn` - strona, `R` - odświeżenie, `Esc` - powrót do menu głównego.
+`PgUp/PgDn` - strona, `R` - odświeżenie, `Esc` - powrót na pulpit.
 
 Najlepiej wejść tu po dodaniu budzika: rekord `Budzik` pokazuje, że wpis trafił do schedulera.
 
@@ -130,7 +140,7 @@ Najprostszy pokaz (ok. 3 min):
 2. Wejdź w `Budzik` i wybierz `+++ Dodaj nowy budzik +++`.
 3. Ustaw: `Sprawa` = `Demo`, `Godzina` = bieżąca godzina i minuta **+3 min**, `Co ile` = `1`, `Wyprzedzenie` = `1`.
 4. Wybierz `>>> Wpisz do agendy <<<` - na liście widać odliczanie do pierwszego monitu (ok. 1-2 min).
-5. `Esc` do menu głównego i wejdź w `-- Stan systemu --`.
+5. `Esc` na pulpit i otwórz `Stan systemu` (klawisz `3`).
 6. Pokaż rekord `Budzik`: `NAST.` (sekundy do wywołania) i `CYKL`.
 7. `Esc` i wróć do `Budzik`.
 8. Poczekaj na okno alarmu.
@@ -158,7 +168,7 @@ Użyj `Esc`.
 
 ### Nie widzę innych modułów
 
-To jest zamierzone. Program działa w trybie prezentacyjnym: menu główne pokazuje `Budzik`, `Demo IoT` i `Stan systemu`, a pozostałe moduły (np. `MQTT Publisher`) zostają w kodzie.
+To jest zamierzone. Program działa w trybie prezentacyjnym: pulpit pokazuje ikony `Budzik`, `Demo IoT` i `Stan systemu`, a pozostałe moduły (np. `MQTT Publisher`) zostają w kodzie.
 
 ### Alarm pojawił się od razu po zapisaniu budzika
 

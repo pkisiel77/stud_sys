@@ -32,16 +32,28 @@ W praktyce system pozwala:
 
 ## Aktualny widok programu
 
-Repo jest obecnie ustawione w tryb prezentacyjny. W menu głównym widoczne są tylko:
+Po starcie system pokazuje **pulpit** (`desktop.c`) - ekran główny w stylu
+desktopu:
 
-- `Budzik`
-- `Demo IoT: czujnik symulowany`
-- `-- Stan systemu --`
+- górny pasek z nazwą systemu, datą i zegarem,
+- kafelki stanu odświeżane co sekundę: `BUDZIKI` (liczba i najbliższy budzik
+  z odliczaniem), `HARMONOGRAM RT` (aktywne zadania, kolejka, alarmy),
+  `CZUJNIK IoT` (wartość, min/max, alarm), `SYSTEM` (czas pracy, węzeł, pamięć),
+- ikony aplikacji - repo jest ustawione w tryb prezentacyjny, więc widoczne są
+  tylko:
+  - `[1] Budzik`
+  - `[2] Demo IoT` (symulowany czujnik)
+  - `[3] Stan systemu`
+- dolny pasek z podpowiedzią klawiszy.
+
+Aplikację wybiera się strzałkami lub `Tab` i otwiera `Enter`, albo od razu
+klawiszem `1`-`3`. `Esc` na pulpicie kończy pracę systemu. Scheduler pracuje
+w tle także wtedy, gdy pulpit czeka na klawisz.
 
 Historyczny przełącznik `GRAFICZNY/TEKSTOWY` nie jest pokazywany w wersji
 `ncurses`, ponieważ ten backend udostępnia wyłącznie interfejs tekstowy.
 
-Pozostałe moduły pozostają w kodzie, ale nie są eksponowane w głównym menu prezentacyjnym.
+Pozostałe moduły pozostają w kodzie, ale nie są eksponowane na pulpicie prezentacyjnym.
 
 ## Główny scenariusz użycia
 
@@ -66,7 +78,7 @@ To jest podstawowy ekran diagnostyczny systemu RT.
 
 Ekran ma formę odświeżanego dashboardu: pokazuje podsumowanie aktywnych zadań,
 kolejkę i alarmy, a niżej czytelną tabelę. Nawigacja jest zawsze opisana w
-dolnym pasku; `Esc` wraca bezpośrednio do menu głównego.
+dolnym pasku; `Esc` wraca bezpośrednio na pulpit.
 
 Gotowy scenariusz uruchomienia symulowanego czujnika opisano w
 [`examples/iot-monitor.md`](examples/iot-monitor.md).
@@ -227,7 +239,7 @@ Uruchomienie:
 
 ## MQTT
 
-Moduł `MQTT Publisher` pozostaje w projekcie i może publikować stan aktywnych usług do brokera MQTT. W trybie prezentacyjnym nie jest pokazany w menu głównym, ale kod i konfiguracja nadal są obecne.
+Moduł `MQTT Publisher` pozostaje w projekcie i może publikować stan aktywnych usług do brokera MQTT. W trybie prezentacyjnym nie jest pokazany na pulpicie, ale kod i konfiguracja nadal są obecne.
 
 Aby budować z obsługą MQTT, potrzebna jest biblioteka `paho-mqtt-c`.
 
@@ -243,7 +255,8 @@ sudo apt-get install libpaho-mqtt-dev
 
 ## Najważniejsze pliki
 
-- `core.c` - start systemu, menu główne
+- `core.c` - start systemu, pętla pulpitu
+- `desktop.c` - pulpit (ekran startowy): kafelki stanu i ikony aplikacji
 - `core.h` - wspólny stan aplikacji dla modułów (usługa, kolory, pasek statusu)
 - `scheduler.c` - scheduler RT (agenda, kolejka)
 - `zlecenia.c` - wspólne formularze i decyzje modułów usług
