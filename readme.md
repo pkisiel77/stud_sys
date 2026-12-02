@@ -47,7 +47,9 @@ desktopu:
 - dolny pasek z podpowiedzią klawiszy.
 
 Aplikację wybiera się strzałkami lub `Tab` i otwiera `Enter`, albo od razu
-klawiszem `1`-`3`. `Esc` na pulpicie kończy pracę systemu. Scheduler pracuje
+klawiszem `1`-`3`. Szybkie akcje: `N` - nowy budzik (formularz na pulpicie),
+`S` - czujnik IoT wł./wył., `R` - przerysowanie ekranu.
+`Esc` na pulpicie kończy pracę systemu. Scheduler pracuje
 w tle także wtedy, gdy pulpit czeka na klawisz.
 
 Historyczny przełącznik `GRAFICZNY/TEKSTOWY` nie jest pokazywany w wersji

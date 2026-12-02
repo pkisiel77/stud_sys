@@ -54,6 +54,22 @@ int sensor_sim_start_demo(void)
     return result;
 }
 
+/* Wylacza dzialajace czujniki (jak usuniecie budzika: number_of_calls = 0).
+   Zwraca liczbe wylaczonych. */
+int sensor_sim_stop_demo(void)
+{
+    int i, n = 0;
+    for (i = 0; i < AG_SIZE; i++) {
+        struct agenda *A = SysA[i];
+        if (A != NULL && A->S != NULL && A->S->decyzje == dec_sensor_sim &&
+            A->number_of_calls != 0) {
+            A->number_of_calls = 0;
+            n++;
+        }
+    }
+    return n;
+}
+
 /* kody decyzji lokalne dla tego modulu */
 #define DEC_SIM_WAVE 30
 #define DEC_SIM_AMP  31

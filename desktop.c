@@ -197,7 +197,8 @@ static void desk_icons(int y, int x0, int width, const struct desktop_app apps[]
         term_printf(y, x0, DESK_BG | MTERM_HILIGHT, L_DESK_SELECTED, apps[sel].descr);
 }
 
-static void desk_render(const struct desktop_app apps[], int n, int sel, time_t now)
+/* Rysuje caly pulpit (bez term_flush). */
+static void desk_draw(const struct desktop_app apps[], int n, int sel, time_t now)
 {
     struct desk_info d;
     int width = MX_MAX + 1 - 4, x0 = 2, y;
@@ -213,7 +214,40 @@ static void desk_render(const struct desktop_app apps[], int n, int sel, time_t 
     y += 2 * (DESK_TILE_H + 1) + 1;
     desk_icons(y, x0, width, apps, n, sel);
     term_printf(MY_MAX, 0, DESK_BAR, "%-*.*s", MX_MAX + 1, MX_MAX + 1, L_DESK_HELP);
+}
+
+static void desk_render(const struct desktop_app apps[], int n, int sel, time_t now)
+{
+    desk_draw(apps, n, sel, now);
     term_flush();
+}
+
+/* Stan pulpitu dla desk_tlo() - tla formularza budzika otwartego z pulpitu. */
+static const struct desktop_app *desk_apps_cur;
+static int desk_n_cur, desk_sel_cur;
+
+static void desk_tlo(void)
+{
+    desk_draw(desk_apps_cur, desk_n_cur, desk_sel_cur, time(NULL));
+}
+
+/* Szybkie akcje: klawisz obsluzony -> 1. */
+static int desk_action(int key, const struct desktop_app apps[], int n, int sel)
+{
+    switch (key) {
+    case 'n': case 'N':
+        desk_apps_cur = apps; desk_n_cur = n; desk_sel_cur = sel;
+        budz_nowy_na_tle(desk_tlo);
+        setcursor(nocursor);
+        return 1;
+    case 's': case 'S':
+        if (sensor_sim_stop_demo() == 0) sensor_sim_start_demo();
+        return 1;
+    case 'r': case 'R':
+        return 1;
+    default:
+        return 0;
+    }
 }
 
 /* ---------------- petla pulpitu ------------------------------------- */
@@ -247,6 +281,7 @@ int desktop_run(const struct desktop_app apps[], int n, int sel)
         if (key == CR || key == NLCR) { result = sel; break; }
         if (key >= '1' && key < '1' + n) { result = key - '1'; break; }
         if (key == TAB) { sel = (sel + 1) % n; force = 1; continue; }
+        if (desk_action(key, apps, n, sel)) { force = 1; continue; }
         if (key != SPEC) continue;
         switch (GET_char()) {
         case LEFT:

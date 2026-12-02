@@ -3,8 +3,8 @@
 usage: ui_smoke.py <binary> <PL|EN>
 
 Scenariusz: pulpit -> Budzik (dodanie, wpis nazwy, zapis) -> kafelek
-budzika na pulpicie -> skrot 1 -> usuniecie -> Stan systemu -> wyjscie Esc
-z kodem 0. HOME i katalog roboczy to
+budzika na pulpicie -> skrot 1 -> usuniecie -> Stan systemu -> szybkie
+akcje pulpitu (S czujnik wl/wyl, N nowy budzik) -> wyjscie Esc z kodem 0. HOME i katalog roboczy to
 katalog tymczasowy, wiec test nie dotyka plikow uzytkownika.
 """
 import os
@@ -24,10 +24,10 @@ COLS, ROWS = 100, 36
 KEYS = {"ENTER": b"\r", "ESC": b"\x1b", "DOWN": b"\x1b[B", "UP": b"\x1b[A"}
 
 TXT = {
-    "PL": {"menu": "PULPIT", "budzik": "Budzik", "kafel": "Najblizszy: ", "lista": "LISTA BUDZIKOW",
+    "PL": {"menu": "PULPIT", "budzik": "Budzik", "kafel": "Najblizszy: ", "iot_on": "Wartosc:", "iot_off": "Czujnik wylaczony", "lista": "LISTA BUDZIKOW",
            "dodaj": "+++ Dodaj nowy budzik +++", "nowy": "Wpisz do agendy",
            "usun": "Usun budzik", "stan": "STAN SYSTEMU"},
-    "EN": {"menu": "DESKTOP", "budzik": "Alarm", "kafel": "Next: ", "lista": "ALARM LIST",
+    "EN": {"menu": "DESKTOP", "budzik": "Alarm", "kafel": "Next: ", "iot_on": "Value:", "iot_off": "Sensor is off", "lista": "ALARM LIST",
            "dodaj": "+++ Add new alarm +++", "nowy": "Save to agenda",
            "usun": "Delete alarm", "stan": "SYSTEM STATUS"},
 }
@@ -181,6 +181,22 @@ def main():
         prog.wait_for(t["stan"])
         prog.key("ESC")
         prog.wait_for(t["menu"])
+
+        # szybkie akcje pulpitu: S - czujnik wl/wyl, N - nowy budzik
+        prog.type("s")
+        prog.wait_for(t["iot_on"])
+        prog.type("s")
+        prog.wait_for(t["iot_off"])
+        prog.type("n")
+        prog.wait_for(t["nowy"])
+        prog.key("ENTER")             # pole Sprawa
+        prog.type("Szybki")
+        prog.key("ENTER")
+        for _ in range(3):
+            prog.key("DOWN", 0.15)    # >>> Wpisz do agendy <<<
+        prog.key("ENTER")
+        prog.wait_gone(t["nowy"])
+        prog.wait_for("Szybki")       # kafelek BUDZIKI na pulpicie
 
         # wyjscie z programu
         prog.key("ESC")

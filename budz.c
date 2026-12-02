@@ -100,13 +100,20 @@ static void budz_rysuj_formularz(void)
 
 /* Rysuje liste i otwarty formularz: zawsze gdy wymus != 0, poza tym
    raz na sekunde (odliczanie na liscie). */
+/* Tlo rysowane pod formularzem zamiast zapamietanego ekranu, gdy formularz
+   otwarto spoza listy (pulpit, budz_nowy_na_tle). */
+static void (*budz_tlo)(void) = NULL;
+
 static void budz_odswiez_ekran(int wymus)
 {
     static time_t ostatnio = 0;
     time_t teraz = time(NULL);
     if (!wymus && teraz == ostatnio) return;
     ostatnio = teraz;
-    if (FW.menu != NULL) ui_przywroc_tlo(&FW.tlo); /* najpierw tlo: formularz mogl sie zwezic */
+    if (FW.menu != NULL) { /* najpierw tlo: formularz mogl sie zwezic */
+        if (budz_tlo != NULL) budz_tlo();
+        else ui_przywroc_tlo(&FW.tlo);
+    }
     if (BW.count > 0) budz_rysuj_liste();
     if (FW.menu != NULL) budz_rysuj_formularz();
     term_flush();
@@ -309,6 +316,43 @@ static int budz_formularz(struct agenda *A, struct budzik *B,
     return w;
 }
 
+/* Formularz nowego budzika; po zapisie budzik trafia do agendy i pliku.
+   Zwraca 1 gdy zapisano, 0 gdy anulowano. */
+static int budz_nowy(void)
+{
+    struct agenda *A;
+    struct budzik *B;
+    int godz, min, sek, w;
+    char *mn[5] = {NULL, NULL, NULL, L_BUDZ_MENU_SAVE_NEW, L_BUDZ_MENU_CANCEL};
+
+    A = service_default(dec_budz);
+    if (A == NULL) return 0;
+    A->mode = 's';
+    B = (struct budzik *)(A->data);
+    czas_zegarowy(&godz, &min, &sek);
+    B->godz = (godz + 1) % 24; B->min = min;
+    B->co_ile = 2; B->wyprzedz = 15;
+
+    w = budz_formularz(A, B, L_BUDZ_NEW_TITLE, mn, 5);
+    if (w == 3) {
+        ustaw_czas_budzika(A, B);
+        insert_to_agenda(A);
+        budz_zapisz_do_pliku();
+    }
+    free_agenda_mem(A);
+    return w == 3;
+}
+
+int budz_nowy_na_tle(void (*tlo)(void))
+{
+    int ret;
+    BW.count = 0;    /* bez listy: formularz u gory ekranu */
+    budz_tlo = tlo;
+    ret = budz_nowy();
+    budz_tlo = NULL;
+    return ret;
+}
+
 int budz_blankiet(int nr_rekordu, int ob_pocz, int ob_konc,
                   int x_lewy_gorny, int y_lewy_gorny, int kod_uslugi,
                   char *adres_rek0_uslugi)
@@ -341,30 +385,7 @@ int budz_blankiet(int nr_rekordu, int ob_pocz, int ob_konc,
         if (w < 0 || w == n + 1) { BW.count = 0; return BLANKIET_UI_EXIT; }
 
         if (w == n) {
-            /* ---------- Nowy budzik ---------- */
-            int godz, min, sek;
-            char *mn[5] = {NULL, NULL, NULL,
-                           L_BUDZ_MENU_SAVE_NEW,
-                           L_BUDZ_MENU_CANCEL};
-            A = service_default(dec_budz);
-            if (A == NULL) continue;
-            A->mode = 's';
-            B = (struct budzik *)(A->data);
-            czas_zegarowy(&godz, &min, &sek);
-            B->godz = (godz + 1) % 24; B->min = min;
-            B->co_ile = 2; B->wyprzedz = 15;
-
-            w = budz_formularz(A, B, L_BUDZ_NEW_TITLE, mn, 5);
-            if (w == 3) {
-                ustaw_czas_budzika(A, B);
-                insert_to_agenda(A);
-                free_agenda_mem(A);
-                budz_zapisz_do_pliku();
-                lw = 0;
-            } else {
-                free_agenda_mem(A);
-            }
-
+            if (budz_nowy()) lw = 0;
         } else {
             /* ---------- Edytuj istniejacy ---------- */
             char *me[6] = {NULL, NULL, NULL,
