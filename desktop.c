@@ -82,7 +82,7 @@ static void desk_box(int yp, int xp, int ym, int xm, unsigned int fill)
 
 /* Kafelek: ramka, tytul w ramce, 3 wiersze tresci (line_attr != 0 nadpisuje
    kolor wiersza, np. alarm). */
-static void desk_tile(int y, int x, int w, const char *title, char lines[3][64],
+static void desk_tile(int y, int x, int w, const char *title, char lines[3][160],
                       const unsigned int line_attr[3])
 {
     int i, inner = w - 4;
@@ -107,7 +107,7 @@ static void desk_top_bar(time_t now)
 
 static void desk_tiles(int y, int x0, int width, const struct desk_info *d, time_t now)
 {
-    char l[3][64];
+    char l[3][160];  /* z zapasem: nazwa budzika ma do 77 znakow */
     unsigned int a[3];
     char buf[24];
     int tw = (width - 2) / 2;           /* dwa kafelki w wierszu, odstep 2 */
@@ -176,7 +176,7 @@ static void desk_icons(int y, int x0, int width, const struct desktop_app apps[]
                        int n, int sel)
 {
     int i, gap, x, w = DESK_ICON_W;
-    char key[8];
+    char key[16];
     if (n <= 0) return;
     gap = (width - n * w) / (n + 1);
     if (gap < 1) { gap = 1; w = (width - (n + 1)) / n; }
