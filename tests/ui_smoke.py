@@ -24,10 +24,10 @@ COLS, ROWS = 100, 36
 KEYS = {"ENTER": b"\r", "ESC": b"\x1b", "DOWN": b"\x1b[B", "UP": b"\x1b[A"}
 
 TXT = {
-    "PL": {"menu": "PULPIT", "budzik": "Budzik", "kafel": "Najblizszy: ", "iot_on": "Wartosc:", "iot_off": "Czujnik wylaczony", "pow_on": "Czujnik IoT wlaczony", "pasek": "Esc: koniec", "dziennik": "ZDARZENIA", "lista": "LISTA BUDZIKOW",
+    "PL": {"menu": "PULPIT", "budzik": "Budzik", "kafel": "Najblizszy: ", "iot_on": "Wartosc:", "iot_off": "Czujnik wylaczony", "pow_on": "Czujnik IoT wlaczony", "pasek": "Esc: koniec", "dziennik": "ZDARZENIA", "rtlog": "DZIENNIK HARMONOGRAMU RT", "rt_dodano": "+ dodano", "lista": "LISTA BUDZIKOW",
            "dodaj": "+++ Dodaj nowy budzik +++", "nowy": "Wpisz do agendy",
            "usun": "Usun budzik", "stan": "STAN SYSTEMU"},
-    "EN": {"menu": "DESKTOP", "budzik": "Alarm", "kafel": "Next: ", "iot_on": "Value:", "iot_off": "Sensor is off", "pow_on": "IoT sensor started", "pasek": "Esc: quit", "dziennik": "EVENTS", "lista": "ALARM LIST",
+    "EN": {"menu": "DESKTOP", "budzik": "Alarm", "kafel": "Next: ", "iot_on": "Value:", "iot_off": "Sensor is off", "pow_on": "IoT sensor started", "pasek": "Esc: quit", "dziennik": "EVENTS", "rtlog": "RT SCHEDULER LOG", "rt_dodano": "+ added", "lista": "ALARM LIST",
            "dodaj": "+++ Add new alarm +++", "nowy": "Save to agenda",
            "usun": "Delete alarm", "stan": "SYSTEM STATUS"},
 }
@@ -192,6 +192,13 @@ def main():
         prog.wait_for(t["dziennik"])
         prog.key("ESC")
         prog.wait_gone(t["dziennik"])
+
+        # H: dziennik harmonogramu RT - wlaczenie czujnika dodalo zlecenie
+        prog.type("h")
+        prog.wait_for(t["rtlog"])
+        prog.wait_for(t["rt_dodano"])
+        prog.key("ESC")
+        prog.wait_gone(t["rtlog"])
 
         prog.type("s")
         prog.wait_for(t["iot_off"])

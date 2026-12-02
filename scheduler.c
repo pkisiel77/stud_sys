@@ -11,6 +11,7 @@
 #include "randf.h"
 #include "scheduler.h"
 #include "core.h"
+#include "rtlog.h"
 
 
 #define L_REP_MAX 5
@@ -26,6 +27,16 @@ static int report_act[L_REP_MAX + 2];
 static int ag_rep, q_rep;
 
 static void mod_prior(struct agenda* Q);
+
+/* Wpis do dziennika RT (rtlog.h); zlecenie systemowe SysA[0] (sprawdz,
+   co sekunde) pomijamy, zeby nie zaglusalo zlecen uzytkownika. */
+static void rt_log(int rodzaj, const struct agenda* A)
+{
+    const char* nazwa;
+    if (A == NULL || A == SysA[0]) return;
+    nazwa = A->name != NULL ? A->name : (A->S != NULL ? A->S->name : NULL);
+    rtlog_dodaj(rodzaj, nazwa, A->prior, sek_akt);
+}
 
 /* Zeruje agende i kolejke oraz przydziela bufory danych raportow. */
 void scheduler_init(void)
@@ -130,6 +141,7 @@ int insert_to_agenda(struct agenda* A)
             x = m_wherex();
             y = m_wherey();
             setcursor(nocursor);
+            rt_log(RTLOG_PELNA, A);
             term_printf(MY_MAX, X_L0,ATTR_A, L_CORE_ERR_AGENDA_FULL,
                         ((struct Service*)(A->S))->name);
             term_cur(y, x);
@@ -170,6 +182,7 @@ int insert_to_agenda(struct agenda* A)
         { const char* sn = (An->S)->name; int snlen = sn ? (int)strlen(sn)+1 : 1;
           An->name = (char*)malloc(snlen); if(An->name) memcpy(An->name, sn ? sn : "", snlen); }
         SysA[poz] = An;
+        rt_log(RTLOG_DODANO, An);
     }
     if (poz > AgendaMax) { AgendaMax = poz; }
     return poz;
@@ -375,6 +388,7 @@ int insert_to_queue(struct agenda* A)
             poz = i;
             if (poz >= Q_SIZE)
             {
+                rt_log(RTLOG_PELNA, A);
                 term_printf(MY_MAX, X_L0,ATTR_A, L_CORE_ERR_QUEUE_FULL,
                             ((struct Service*)(A->S))->name);
                 czekaj_na_klawisz();
@@ -387,6 +401,7 @@ int insert_to_queue(struct agenda* A)
     SysQ[poz] = A;
     (SysQ[poz])->last_time = sek_akt;
     SysQ[poz]->cur_prior = A->prior;
+    rt_log(RTLOG_KOLEJKA, A);
     return poz;
 }
 
@@ -465,6 +480,7 @@ void free_service(struct agenda* A)
         }
     }
     /*	if(A->data!=NULL) Farfree(A->data);  */
+    rt_log(RTLOG_USUNIETO, A);
     free_agenda_mem(A);
     SysA[nr_ag] = NULL;
     if (AgendaMax == nr_ag) AgendaMax--;

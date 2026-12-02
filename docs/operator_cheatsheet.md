@@ -15,6 +15,7 @@ Ikony aplikacji:
 
 Strzałki / `Tab` - wybór, `Enter` - otwarcie, `1`-`3` - skrót,
 `N` - nowy budzik, `S` - czujnik wł./wył., `R` - przerysowanie, `Z` - zdarzenia,
+`H` - dziennik harmonogramu RT,
 `Esc` - zakończenie pracy.
 
 ## Klawisze

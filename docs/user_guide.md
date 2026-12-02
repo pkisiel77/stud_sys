@@ -38,7 +38,12 @@ Szybkie akcje bez wchodzenia do aplikacji:
   `BUDZIKI` od razu pokazuje go z odliczaniem,
 - `S` - włącza lub wyłącza symulowany czujnik IoT (kafelek `CZUJNIK IoT`),
 - `R` - pełne przerysowanie ekranu (np. po zmianie rozmiaru terminala),
-- `Z` - dziennik ostatnich zdarzeń.
+- `Z` - dziennik ostatnich zdarzeń,
+- `H` - dziennik harmonogramu RT: kiedy zlecenie trafiło do agendy (`+`),
+  stało się gotowe i weszło do kolejki (`>`), zostało usunięte (`-`) albo
+  zabrakło miejsca (`!`). Kolejne aktywacje tego samego zlecenia są zliczane
+  (`x12`), w nagłówku są sumy od startu. Zlecenie systemowe (zegar) jest
+  pomijane.
 
 Powiadomienia: zdarzenia systemu (budzik zadzwonił, zapisano budzik, czujnik
 włączony/wyłączony, czujnik wszedł w alarm lub wrócił do normy) pokazują się

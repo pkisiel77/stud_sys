@@ -342,7 +342,7 @@
 #define L_DESK_TITLE        " stud_sys  |  DESKTOP  |  real-time system"
 #define L_DESK_DAYS         "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"
 #define L_DESK_TILE_BUDZ    "ALARMS  [N] new"
-#define L_DESK_TILE_RT      "RT SCHEDULER"
+#define L_DESK_TILE_RT      "RT SCHEDULER  [H] log"
 #define L_DESK_TILE_IOT     "IoT SENSOR  [S] on/off"
 #define L_DESK_TILE_SYS     "SYSTEM"
 #define L_DESK_BUDZ_COUNT   "Active alarms: %d"
@@ -382,6 +382,10 @@
 #define L_DESK_BANNER_MORE  "   (Z: events)"
 #define L_DESK_EVENTS       " EVENTS "
 #define L_DESK_EVENTS_NONE  "No events yet"
+#define L_DESK_RTLOG        " RT SCHEDULER LOG "
+#define L_DESK_RTLOG_HEAD   "added %lu  ready %lu  removed %lu"
+#define L_DESK_RTLOG_NONE   "No scheduler events yet"
+#define L_DESK_RTLOG_KINDS  "+ added  ", "> ready  ", "- removed", "! full   "
 #define L_DESK_HELP         " <->/Enter: select  1-3: app  N: new alarm  S: sensor  Z: events  Esc: quit"
 
 #else /* LANG_PL — default */
@@ -390,7 +394,7 @@
 #define L_DESK_TITLE        " stud_sys  |  PULPIT  |  system czasu rzeczywistego"
 #define L_DESK_DAYS         "Nd", "Pn", "Wt", "Sr", "Cz", "Pt", "So"
 #define L_DESK_TILE_BUDZ    "BUDZIKI  [N] nowy"
-#define L_DESK_TILE_RT      "HARMONOGRAM RT"
+#define L_DESK_TILE_RT      "HARMONOGRAM RT  [H] dziennik"
 #define L_DESK_TILE_IOT     "CZUJNIK IoT  [S] wl/wyl"
 #define L_DESK_TILE_SYS     "SYSTEM"
 #define L_DESK_BUDZ_COUNT   "Aktywne budziki: %d"
@@ -430,6 +434,10 @@
 #define L_DESK_BANNER_MORE  "   (Z: zdarzenia)"
 #define L_DESK_EVENTS       " ZDARZENIA "
 #define L_DESK_EVENTS_NONE  "Brak zdarzen"
+#define L_DESK_RTLOG        " DZIENNIK HARMONOGRAMU RT "
+#define L_DESK_RTLOG_HEAD   "dodane %lu  gotowe %lu  usuniete %lu"
+#define L_DESK_RTLOG_NONE   "Brak zdarzen harmonogramu"
+#define L_DESK_RTLOG_KINDS  "+ dodano ", "> gotowe ", "- usunieto", "! brak msc"
 #define L_DESK_HELP         " <-> Enter: wybor  1-3: aplik.  N: budzik  S: czujnik  Z: zdarzenia  Esc: koniec"
 
 /* ===== Budzik ===== */
