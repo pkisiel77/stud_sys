@@ -24,8 +24,8 @@ Przebieg startu:
 1. `main()` inicjalizuje konsolę przez `InitConsole()`.
 2. `open_sys()` buduje konfigurację usług przez `set_services()`.
 3. `open_sys()` zeruje agendę i kolejkę przez `scheduler_init()` (`scheduler.c`) i inicjalizuje rekordy startowe `agenda` dla usług RT.
-4. menu główne jest budowane przez `build_presentation_menu()`.
-5. wejście w pozycję menu kieruje do `raporty(...)`.
+4. lista aplikacji jest budowana przez `build_presentation_menu()`, a ikony pulpitu opisuje tablica `desk_apps[]`.
+5. `desktop_run()` (`desktop.c`) pokazuje pulpit i zwraca wybraną aplikację; wejście w usługę kieruje do `raporty(...)`.
 
 W aktualnym trybie prezentacyjnym menu pokazuje tylko:
 
@@ -225,7 +225,7 @@ Rola:
 - `MQTT Publisher` publikuje dane aktywnych usług do brokera,
 - `Czujnik Sim` generuje przykładowe dane okresowe.
 
-W trybie prezentacyjnym nie są eksponowane w menu głównym, ale pozostają częścią architektury i konfiguracji usług.
+W trybie prezentacyjnym nie są eksponowane na pulpicie, ale pozostają częścią architektury i konfiguracji usług.
 
 ## Warstwa terminala
 

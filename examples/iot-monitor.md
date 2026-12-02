@@ -13,7 +13,7 @@ Nie wymaga fizycznego urządzenia ani brokera MQTT.
    ./build/stud_sys
    ```
 
-2. W menu głównym wybierz `Demo IoT: czujnik symulowany`.
+2. Na pulpicie otwórz `Demo IoT` (strzałki + `Enter` albo klawisz `2`).
 3. Aplikacja automatycznie utworzy czujnik i otworzy `Stan systemu`.
 
 Demo używa przebiegu sinusoidalnego, wartości bazowej `20`, amplitudy `10`,
@@ -30,7 +30,7 @@ na czerwono.
 - `Page Up` / `Page Down` — zmiana strony,
 - `Home` / `End` — pierwszy lub ostatni wpis,
 - `R` — ręczne odświeżenie,
-- `Esc` — powrót bez dodatkowych pytań do menu głównego.
+- `Esc` — powrót bez dodatkowych pytań na pulpit (kafelek `CZUJNIK IoT` pokazuje dalej wartość i alarm).
 
 ## Rozszerzenie o MQTT
 

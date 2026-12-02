@@ -2,8 +2,9 @@
 
 usage: ui_smoke.py <binary> <PL|EN>
 
-Scenariusz: menu glowne -> Budzik (dodanie, wpis nazwy, zapis, usuniecie)
--> Stan systemu -> wyjscie Esc z kodem 0. HOME i katalog roboczy to
+Scenariusz: pulpit -> Budzik (dodanie, wpis nazwy, zapis) -> kafelek
+budzika na pulpicie -> skrot 1 -> usuniecie -> Stan systemu -> wyjscie Esc
+z kodem 0. HOME i katalog roboczy to
 katalog tymczasowy, wiec test nie dotyka plikow uzytkownika.
 """
 import os
@@ -23,10 +24,10 @@ COLS, ROWS = 100, 36
 KEYS = {"ENTER": b"\r", "ESC": b"\x1b", "DOWN": b"\x1b[B", "UP": b"\x1b[A"}
 
 TXT = {
-    "PL": {"menu": "MENU GLOWNE", "budzik": "Budzik", "lista": "LISTA BUDZIKOW",
+    "PL": {"menu": "PULPIT", "budzik": "Budzik", "kafel": "Najblizszy: ", "lista": "LISTA BUDZIKOW",
            "dodaj": "+++ Dodaj nowy budzik +++", "nowy": "Wpisz do agendy",
            "usun": "Usun budzik", "stan": "STAN SYSTEMU"},
-    "EN": {"menu": "MAIN MENU", "budzik": "Alarm", "lista": "ALARM LIST",
+    "EN": {"menu": "DESKTOP", "budzik": "Alarm", "kafel": "Next: ", "lista": "ALARM LIST",
            "dodaj": "+++ Add new alarm +++", "nowy": "Save to agenda",
            "usun": "Delete alarm", "stan": "SYSTEM STATUS"},
 }
@@ -125,7 +126,7 @@ def main():
     plik = os.path.join(home, ".stud_sys_budz.dat")
     prog = Program(binary, home)
     try:
-        # menu glowne
+        # pulpit (ekran startowy)
         prog.wait_for(t["menu"])
         prog.wait_for(t["budzik"])
 
@@ -155,6 +156,14 @@ def main():
         if prog.text() == before:
             fail("lista budzikow nie odswieza sie (odliczanie stoi)", prog)
 
+        # pulpit: kafelek z najblizszym budzikiem, powrot skrotem 1
+        prog.key("ESC")
+        prog.wait_for(t["menu"])
+        prog.wait_for(t["kafel"])
+        prog.wait_for("Smoke")
+        prog.type("1")
+        prog.wait_for(t["lista"])
+
         # usuniecie budzika
         prog.key("ENTER")             # Smoke (pozycja 0)
         prog.wait_for(t["usun"])
@@ -177,7 +186,7 @@ def main():
         prog.key("ESC")
         status = prog.wait_exit()
         if status is None:
-            fail("program nie zakonczyl sie po Esc w menu glownym", prog)
+            fail("program nie zakonczyl sie po Esc na pulpicie", prog)
         if not os.WIFEXITED(status) or os.WEXITSTATUS(status) != 0:
             fail(f"zly kod wyjscia: {status}", prog)
     finally:

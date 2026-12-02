@@ -6,11 +6,13 @@ Pokazać, że `stud_sys` wykonuje zadania czasowe w czasie rzeczywistym i pozwal
 
 ## Widok prezentacyjny
 
-W menu głównym widoczne są:
+Po starcie widać pulpit z kafelkami stanu i ikonami aplikacji:
 
-- `Budzik`
-- `Demo IoT: czujnik symulowany`
-- `-- Stan systemu --`
+- `[1] Budzik`
+- `[2] Demo IoT`
+- `[3] Stan systemu`
+
+Po dodaniu budzika kafelek `BUDZIKI` na pulpicie pokazuje najbliższy budzik z odliczaniem.
 
 Pozostałe usługi (np. `MQTT Publisher`) są ukryte, ale logika systemu pozostaje aktywna.
 

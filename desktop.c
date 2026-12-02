@@ -1,0 +1,266 @@
+/* desktop.c - pulpit: domyslny ekran startowy systemu (opis: desktop.h) */
+#include "blank/moje.h"
+#include "core.h"
+#include "loc.h"
+#include "scheduler.h"
+#include "sys_rep.h"
+#include "dek_budz.h"
+#include "sensor_sim.h"
+#include "desktop.h"
+
+#define DESK_MAX_WIDTH 100  /* szerzej nie rozciagamy kafelkow */
+#define DESK_TILE_H    5    /* ramka + 3 wiersze tresci */
+#define DESK_ICON_H    5
+#define DESK_ICON_W    18
+/* wysokosc tresci: 2 wiersze kafelkow, odstep, naglowek, ikony, opis */
+#define DESK_CONTENT_H (2 * (DESK_TILE_H + 1) + 1 + 1 + DESK_ICON_H + 2)
+
+static const unsigned int DESK_BG    = TERM_WHITE | TERM_BLUE_BG;
+static const unsigned int DESK_BAR   = TERM_BLACK | TERM_CYAN_BG;
+static const unsigned int DESK_TILE  = TERM_BLACK | TERM_WHITE_BG;
+static const unsigned int DESK_HEAD  = TERM_WHITE | MTERM_HILIGHT | TERM_BLUE_BG;
+static const unsigned int DESK_ALARM = TERM_WHITE | MTERM_HILIGHT | TERM_RED_BG;
+static const unsigned int DESK_ICON  = TERM_WHITE | TERM_CYAN_BG;
+static const unsigned int DESK_SEL   = TERM_BLACK | TERM_YELLOW_BG;
+
+int desktop_active = 0;
+static time_t desk_start = 0;  /* poczatek pracy - do licznika czasu pracy */
+
+/* ---------------- dane do kafelkow ---------------------------------- */
+
+struct desk_info {
+    int budz_count;             /* aktywne budziki */
+    struct agenda *budz_next;   /* najblizszy budzik (NULL - brak) */
+    float budz_left;            /* sekundy do najblizszego budzika */
+    struct agenda *sensor;      /* dzialajacy czujnik IoT (NULL - brak) */
+    struct sys_status_summary rt;
+    int records;                /* zajete rekordy agendy */
+};
+
+static float desk_left(const struct agenda *A, time_t now)
+{
+    float left = A->delay - (float)(now - sek_akt);
+    return left < 0.0f ? 0.0f : left;
+}
+
+static void desk_collect(struct desk_info *d, time_t now)
+{
+    int i;
+    memset(d, 0, sizeof(*d));
+    d->records = sys_status_snapshot(NULL, 0, &d->rt);
+    for (i = 0; i < AG_SIZE; i++) {
+        struct agenda *A = SysA[i];
+        if (A == NULL || A->S == NULL || A->number_of_calls == 0) continue;
+        if (A->S->decyzje == dec_budz) {
+            float left = desk_left(A, now);
+            d->budz_count++;
+            if (d->budz_next == NULL || left < d->budz_left) {
+                d->budz_next = A;
+                d->budz_left = left;
+            }
+        } else if (A->S->decyzje == dec_sensor_sim && d->sensor == NULL) {
+            d->sensor = A;
+        }
+    }
+}
+
+static void desk_hms(long total, char *buf, size_t n)
+{
+    if (total < 0) total = 0;
+    snprintf(buf, n, "%02ld:%02ld:%02ld", total / 3600L, (total % 3600L) / 60L, total % 60L);
+}
+
+/* ---------------- rysowanie ----------------------------------------- */
+
+static void desk_box(int yp, int xp, int ym, int xm, unsigned int fill)
+{
+    int y;
+    for (y = yp; y <= ym; y++)
+        term_printf(y, xp, fill, "%*s", xm - xp + 1, "");
+    ramka_graficzna(yp, xp, ym, xm, fill);
+}
+
+/* Kafelek: ramka, tytul w ramce, 3 wiersze tresci (line_attr != 0 nadpisuje
+   kolor wiersza, np. alarm). */
+static void desk_tile(int y, int x, int w, const char *title, char lines[3][160],
+                      const unsigned int line_attr[3])
+{
+    int i, inner = w - 4;
+    desk_box(y, x, y + DESK_TILE_H - 1, x + w - 1, DESK_TILE);
+    term_printf(y, x + 2, DESK_HEAD, " %.*s ", inner - 2, title);
+    for (i = 0; i < 3; i++)
+        term_printf(y + 1 + i, x + 2, line_attr[i] ? line_attr[i] : DESK_TILE,
+                    "%-*.*s", inner, inner, lines[i]);
+}
+
+static void desk_top_bar(time_t now)
+{
+    static const char *dni[7] = {L_DESK_DAYS};
+    char right[48];
+    struct tm *t = localtime(&now);
+    snprintf(right, sizeof(right), "%s %02d.%02d.%04d  %02d:%02d:%02d ",
+             dni[t->tm_wday], t->tm_mday, t->tm_mon + 1, t->tm_year + 1900,
+             t->tm_hour, t->tm_min, t->tm_sec);
+    term_printf(0, 0, DESK_BAR, "%-*.*s", MX_MAX + 1, MX_MAX + 1, L_DESK_TITLE);
+    term_printf(0, MX_MAX + 1 - (int)strlen(right), DESK_BAR, "%s", right);
+}
+
+static void desk_tiles(int y, int x0, int width, const struct desk_info *d, time_t now)
+{
+    char l[3][160];  /* z zapasem: nazwa budzika ma do 77 znakow */
+    unsigned int a[3];
+    char buf[24];
+    int tw = (width - 2) / 2;           /* dwa kafelki w wierszu, odstep 2 */
+    int x1 = x0 + tw + 2;
+
+    /* Budziki */
+    memset(a, 0, sizeof(a));
+    snprintf(l[0], sizeof(l[0]), L_DESK_BUDZ_COUNT, d->budz_count);
+    if (d->budz_next != NULL) {
+        struct budzik *B = (struct budzik *)d->budz_next->data;
+        desk_hms((long)(d->budz_left + 0.5f), buf, sizeof(buf));
+        snprintf(l[1], sizeof(l[1]), L_DESK_BUDZ_NEXT, B->godz, B->min, B->nazwa);
+        snprintf(l[2], sizeof(l[2]), L_DESK_BUDZ_LEFT, buf);
+    } else {
+        snprintf(l[1], sizeof(l[1]), "%s", L_DESK_BUDZ_NONE);
+        snprintf(l[2], sizeof(l[2]), "%s", L_DESK_BUDZ_HINT);
+    }
+    desk_tile(y, x0, tw, L_DESK_TILE_BUDZ, l, a);
+
+    /* Harmonogram RT */
+    memset(a, 0, sizeof(a));
+    snprintf(l[0], sizeof(l[0]), L_DESK_RT_ACTIVE, d->rt.active, d->records);
+    snprintf(l[1], sizeof(l[1]), L_DESK_RT_QUEUE, d->rt.queued);
+    snprintf(l[2], sizeof(l[2]), L_DESK_RT_ALARMS, d->rt.alarms);
+    if (d->rt.alarms > 0) a[2] = DESK_ALARM;
+    desk_tile(y, x1, width - tw - 2, L_DESK_TILE_RT, l, a);
+
+    y += DESK_TILE_H + 1;
+
+    /* Czujnik IoT */
+    memset(a, 0, sizeof(a));
+    if (d->sensor != NULL) {
+        const struct rt_data *r = &d->sensor->rt;
+        snprintf(l[0], sizeof(l[0]), L_DESK_IOT_VALUE, r->value);
+        snprintf(l[1], sizeof(l[1]), L_DESK_IOT_RANGE, r->val_min, r->val_max);
+        snprintf(l[2], sizeof(l[2]), "%s",
+                 r->alarm == RT_ALARM_OK ? L_DESK_IOT_OK : L_DESK_IOT_ALARM);
+        if (r->alarm != RT_ALARM_OK) a[2] = DESK_ALARM;
+    } else {
+        snprintf(l[0], sizeof(l[0]), "%s", L_DESK_IOT_OFF);
+        snprintf(l[1], sizeof(l[1]), "%s", L_DESK_IOT_HINT);
+        l[2][0] = '\0';
+    }
+    desk_tile(y, x0, tw, L_DESK_TILE_IOT, l, a);
+
+    /* System */
+    memset(a, 0, sizeof(a));
+    desk_hms((long)(now - desk_start), buf, sizeof(buf));
+    snprintf(l[0], sizeof(l[0]), L_DESK_SYS_UPTIME, buf);
+    snprintf(l[1], sizeof(l[1]), L_DESK_SYS_NODE, (int)NODE_NO, Liczba_opcji);
+    snprintf(l[2], sizeof(l[2]), L_DESK_SYS_MEM, lwmall);
+    desk_tile(y, x1, width - tw - 2, L_DESK_TILE_SYS, l, a);
+}
+
+/* Tekst wysrodkowany w polu o szerokosci w (reszta pola wypelniona). */
+static void desk_center(int y, int x, int w, unsigned int at, const char *text)
+{
+    int len = (int)strlen(text), pad;
+    if (len > w) len = w;
+    pad = (w - len) / 2;
+    term_printf(y, x, at, "%*s%-*.*s", pad, "", w - pad, len, text);
+}
+
+/* Ikony aplikacji w jednym wierszu, pod nimi opis wybranej. */
+static void desk_icons(int y, int x0, int width, const struct desktop_app apps[],
+                       int n, int sel)
+{
+    int i, gap, x, w = DESK_ICON_W;
+    char key[16];
+    if (n <= 0) return;
+    gap = (width - n * w) / (n + 1);
+    if (gap < 1) { gap = 1; w = (width - (n + 1)) / n; }
+    term_printf(y, x0, DESK_BG, "%-*.*s", width, width, L_DESK_APPS);
+    y++;
+    for (i = 0, x = x0 + gap; i < n; i++, x += w + gap) {
+        unsigned int at = i == sel ? DESK_SEL : DESK_ICON;
+        int inner = w - 2;
+        desk_box(y, x, y + DESK_ICON_H - 1, x + w - 1, at);
+        snprintf(key, sizeof(key), "[%d]", i + 1);
+        term_printf(y, x + 1, at, "%s", key);
+        desk_center(y + 1, x + 1, inner, at, apps[i].glyph);
+        desk_center(y + 3, x + 1, inner, at | (i == sel ? MTERM_HILIGHT : 0), apps[i].label);
+    }
+    y += DESK_ICON_H + 1;
+    term_printf(y, x0, DESK_BG, "%-*.*s", width, width, "");
+    if (sel >= 0 && sel < n)
+        term_printf(y, x0, DESK_BG | MTERM_HILIGHT, L_DESK_SELECTED, apps[sel].descr);
+}
+
+static void desk_render(const struct desktop_app apps[], int n, int sel, time_t now)
+{
+    struct desk_info d;
+    int width = MX_MAX + 1 - 4, x0 = 2, y;
+    if (width > DESK_MAX_WIDTH) width = DESK_MAX_WIDTH;
+    x0 = (MX_MAX + 1 - width) / 2;
+
+    desk_collect(&d, now);
+    desk_top_bar(now);
+    /* tresc (kafelki, odstep, ikony z opisem) wysrodkowana w pionie */
+    y = 1 + (MY_MAX - 1 - DESK_CONTENT_H) / 2;
+    if (y < 2) y = 2;
+    desk_tiles(y, x0, width, &d, now);
+    y += 2 * (DESK_TILE_H + 1) + 1;
+    desk_icons(y, x0, width, apps, n, sel);
+    term_printf(MY_MAX, 0, DESK_BAR, "%-*.*s", MX_MAX + 1, MX_MAX + 1, L_DESK_HELP);
+    term_flush();
+}
+
+/* ---------------- petla pulpitu ------------------------------------- */
+
+int desktop_run(const struct desktop_app apps[], int n, int sel)
+{
+    int key, force = 1, last_w = -1, last_h = -1, result = -1;
+    time_t last = 0, now;
+
+    if (desk_start == 0) desk_start = time(NULL);
+    if (sel < 0 || sel >= n) sel = 0;
+    desktop_active = 1;
+    setcursor(nocursor);
+    for (;;) {
+        now = time(NULL);
+        if (MX_MAX != last_w || MY_MAX != last_h) force = 1;
+        if (force) {
+            term_fill(DESK_BG);
+            last_w = MX_MAX;
+            last_h = MY_MAX;
+        }
+        if (force || now != last) {
+            desk_render(apps, n, sel, now);
+            last = now;
+            force = 0;
+        }
+
+        key = GET_char();
+        if (key < 0) continue;
+        if (key == Esc) break;
+        if (key == CR || key == NLCR) { result = sel; break; }
+        if (key >= '1' && key < '1' + n) { result = key - '1'; break; }
+        if (key == TAB) { sel = (sel + 1) % n; force = 1; continue; }
+        if (key != SPEC) continue;
+        switch (GET_char()) {
+        case LEFT:
+        case UP:   sel = (sel + n - 1) % n; break;
+        case FFR:
+        case DOWN: sel = (sel + 1) % n; break;
+        case Home: sel = 0; break;
+        case End:  sel = n - 1; break;
+        default:   continue;
+        }
+        desk_render(apps, n, sel, now);
+    }
+    desktop_active = 0;
+    term_fill(DESK_BG); /* aplikacje rysuja okna na czystym tle */
+    setcursor(cursor);
+    return result;
+}
