@@ -17,8 +17,11 @@ struct desktop_app {
    w wierszu 0 (pulpit ma wlasny pasek z data i godzina). */
 extern int desktop_active;
 
+#define DESKTOP_LOGOUT (-2)
+
 /* Pokazuje pulpit z n aplikacjami, kursor na sel. Zwraca indeks
-   wybranej aplikacji (Enter albo klawisz 1..n) lub -1 (Esc). */
+   wybranej aplikacji (Enter albo klawisz 1..n), -1 (Esc - koniec pracy)
+   albo DESKTOP_LOGOUT (W - wylogowanie operatora). */
 int desktop_run(const struct desktop_app apps[], int n, int sel);
 
 #endif

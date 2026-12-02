@@ -10,6 +10,7 @@
 #include "sparkline.h"
 #include "powiadom.h"
 #include "rtlog.h"
+#include "konta.h"
 #include "ui_wpis.h"
 
 #define DESK_MAX_WIDTH 100  /* szerzej nie rozciagamy kafelkow */
@@ -226,9 +227,10 @@ static void desk_tiles(int y, int x0, int width, const struct desk_info *d, time
     /* System */
     memset(a, 0, sizeof(a));
     desk_hms((long)(now - desk_start), buf, sizeof(buf));
-    snprintf(l[0], sizeof(l[0]), L_DESK_SYS_UPTIME, buf);
-    snprintf(l[1], sizeof(l[1]), L_DESK_SYS_NODE, (int)NODE_NO, Liczba_opcji);
-    snprintf(l[2], sizeof(l[2]), L_DESK_SYS_MEM, lwmall);
+    snprintf(l[0], sizeof(l[0]), L_DESK_SYS_USER, konto_operator(),
+             konto_nazwa_roli(konto_rola()));
+    snprintf(l[1], sizeof(l[1]), L_DESK_SYS_UPTIME, buf);
+    snprintf(l[2], sizeof(l[2]), L_DESK_SYS_NODE, (int)NODE_NO, Liczba_opcji, lwmall);
     desk_tile(y, x1, width - tw - 2, L_DESK_TILE_SYS, l, a);
 }
 
@@ -395,7 +397,7 @@ static void desk_rtlog(const struct desktop_app apps[], int n, int sel)
     if (ch == SPEC) GET_char();
 }
 
-/* Szybkie akcje: klawisz obsluzony -> 1. */
+/* Szybkie akcje: klawisz obsluzony -> 1, wylogowanie -> DESKTOP_LOGOUT. */
 static int desk_action(int key, const struct desktop_app apps[], int n, int sel)
 {
     switch (key) {
@@ -413,6 +415,8 @@ static int desk_action(int key, const struct desktop_app apps[], int n, int sel)
     case 'h': case 'H':
         desk_rtlog(apps, n, sel);
         return 1;
+    case 'w': case 'W':
+        return DESKTOP_LOGOUT;
     case 'r': case 'R':
         return 1;
     default:
@@ -465,7 +469,11 @@ int desktop_run(const struct desktop_app apps[], int n, int sel)
         if (key == CR || key == NLCR) { result = sel; break; }
         if (key >= '1' && key < '1' + n) { result = key - '1'; break; }
         if (key == TAB) { sel = (sel + 1) % n; force = 1; continue; }
-        if (desk_action(key, apps, n, sel)) { force = 1; continue; }
+        {
+            int a = desk_action(key, apps, n, sel);
+            if (a == DESKTOP_LOGOUT) { result = DESKTOP_LOGOUT; break; }
+            if (a) { force = 1; continue; }
+        }
         if (key != SPEC) continue;
         switch (GET_char()) {
         case LEFT:

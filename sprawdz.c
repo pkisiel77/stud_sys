@@ -6,6 +6,7 @@
 #include "scheduler.h"
 #include "core.h"
 #include "desktop.h"
+#include "login.h"
 extern unsigned int attryb; /* blank/wewy.c */
 
 char* dni[] = {L_RAP_DAY_SUNDAY, L_RAP_DAY_MONDAY, L_RAP_DAY_TUESDAY, L_RAP_DAY_WEDNESDAY,
@@ -20,7 +21,7 @@ int sprawdz(void* DA)
     int i, xkursora, ykursora;
     A = (struct agenda*)DA;
     A->state = 0;
-    if (sys_status_dashboard_active || desktop_active) return A->state; /* ekran z wlasnym zegarem */
+    if (sys_status_dashboard_active || desktop_active || login_active) return A->state; /* ekran z wlasnym zegarem */
     tsek1970 = time(NULL);
     Time = localtime(&tsek1970);
     xkursora = m_wherex();

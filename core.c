@@ -19,6 +19,8 @@ unsigned int attr_title = TERM_WHITE | MTERM_HILIGHT | TERM_BLUE_BG | TERM_FLUSH
 #include "rap_bl.h"
 #include "scheduler.h"
 #include "desktop.h"    /* pulpit - ekran startowy */
+#include "login.h"      /* ekran logowania przed pulpitem */
+#include "konta.h"
 /* ----------------------------------------------------------- */
 static int open_sys(void);
 /* ------------------------------------------------------------ */
@@ -33,6 +35,7 @@ int y_shift = 0;
 
 static int ZapiszDoLog(char* sciezka, char* tryb);
 static int build_presentation_menu(char* menu_view[], int menu_map[], char* graph_text);
+static int zaloguj(void);
 /* ---------------------------------------------------------------- */
 /* Ikony pulpitu w kolejnosci pozycji menu prezentacyjnego
    (build_presentation_menu: Budzik, Demo IoT, Stan systemu). */
@@ -78,10 +81,19 @@ int main(int argc, char* argv[])
     if (l_poz_menu > DESK_APPS_N) l_poz_menu = DESK_APPS_N; /* ikona na kazda pozycje menu */
     Yz_max_graf = Y_MAX_graf;
     if (if_graf != 0) if_graf = otworz_graf_blank(0, 0, -1, -1, Yz_max_graf, TERM_WHITE | TERM_BLACK_BG);
-    do
+    Ret = zaloguj() ? 0 : -1;
+    while (Ret != -1)
     {
         poz_menu = desktop_run(desk_apps, l_poz_menu, poz_menu);
         Ret = poz_menu;
+        if (Ret == DESKTOP_LOGOUT)
+        {
+            ZapiszDoLog(PATH_LOG, "WYLOGOWANIE");
+            konto_wyloguj();
+            poz_menu = 0;
+            Ret = zaloguj() ? 0 : -1;
+            continue;
+        }
         if (Ret < 0)
         {
             break;
@@ -133,7 +145,6 @@ int main(int argc, char* argv[])
             ret = raporty(Serv[Ret]->kod_uslugi, Nr_rekordu, npzl, kto, r_pocz, Serv[Ret]->l_rek_max, Serv[Ret]);
         }
     }
-    while (Ret != -1);
     zamknij_raporty();
     term_fill(TERM_WHITE | TERM_BLACK_BG);
     Endgraph();
@@ -141,6 +152,20 @@ int main(int argc, char* argv[])
     ZapiszDoLog(PATH_LOG, "KONIEC PRACY");
     (void)ret;
     return 0;
+}
+
+/* Ekran logowania; zapisuje wynik w logu. Zwraca 1 gdy operator zalogowany. */
+static int zaloguj(void)
+{
+    char wpis[64];
+    if (login_run() == ROLA_BRAK)
+    {
+        ZapiszDoLog(PATH_LOG, "LOGOWANIE NIEUDANE");
+        return 0;
+    }
+    snprintf(wpis, sizeof(wpis), "LOGOWANIE %s", konto_operator());
+    ZapiszDoLog(PATH_LOG, wpis);
+    return 1;
 }
 
 static int build_presentation_menu(char* menu_view[], int menu_map[], char* graph_text)

@@ -95,6 +95,8 @@ set(STUDSYS_COMMON_SOURCES
     sparkline.c
     powiadom.c
     rtlog.c
+    konta.c
+    login.c
 )
 
 add_library(studsys_common OBJECT ${STUDSYS_COMMON_SOURCES})
@@ -161,6 +163,11 @@ if(BUILD_TESTING)
     target_include_directories(test_rtlog PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/tests")
     target_link_libraries(test_rtlog PRIVATE studsys_build_options)
     add_test(NAME test_rtlog COMMAND test_rtlog)
+
+    add_executable(test_konta tests/test_konta.c konta.c)
+    target_include_directories(test_konta PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+    target_link_libraries(test_konta PRIVATE studsys_build_options)
+    add_test(NAME test_konta COMMAND test_konta)
 
     # Smoke test UI: program w pseudoterminalu, ekran przez pyte (Python).
     # STUDSYS_UI_TESTS=AUTO - gdy jest Python z pyte; ON - wymagany (CI).

@@ -4,6 +4,12 @@
 
 To jest skrócona ściąga do obsługi systemu podczas pokazu lub testu.
 
+## Logowanie
+
+Na starcie ekran logowania. Operator `student` jest podpowiedziany - wpisz hasło
+`st` i `Enter`. Administrator: `Tab`, `admin`, `Enter`, hasło `admin`.
+3 nieudane próby kończą pracę systemu. `W` na pulpicie wylogowuje.
+
 ## Pulpit (ekran startowy)
 
 Kafelki: `BUDZIKI`, `HARMONOGRAM RT`, `CZUJNIK IoT`, `SYSTEM` (na żywo).
@@ -15,7 +21,7 @@ Ikony aplikacji:
 
 Strzałki / `Tab` - wybór, `Enter` - otwarcie, `1`-`3` - skrót,
 `N` - nowy budzik, `S` - czujnik wł./wył., `R` - przerysowanie, `Z` - zdarzenia,
-`H` - dziennik harmonogramu RT,
+`H` - dziennik harmonogramu RT, `W` - wylogowanie,
 `Esc` - zakończenie pracy.
 
 ## Klawisze
