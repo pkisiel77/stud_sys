@@ -19,7 +19,8 @@ Po starcie programu widoczny jest **pulpit** - ekran główny systemu:
 - cztery kafelki odświeżane co sekundę:
   - `BUDZIKI` - liczba aktywnych budzików i najbliższy z nich z odliczaniem,
   - `HARMONOGRAM RT` - aktywne zadania, kolejka i alarmy (alarm na czerwono),
-  - `CZUJNIK IoT` - bieżąca wartość, min/max i stan alarmu (gdy czujnik działa),
+  - `CZUJNIK IoT` - bieżąca wartość i stan alarmu, wykres ostatnich pomiarów
+    (znaki ` .:-=+*#`, próbki poza progami na czerwono), min/max i progi alarmu,
   - `SYSTEM` - czas pracy, numer węzła, liczba usług, bloki pamięci,
 - trzy ikony aplikacji:
   - `[1] Budzik` - lista budzików i formularz budzika,

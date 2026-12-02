@@ -16,10 +16,22 @@
 #include "scheduler.h"
 #include "core.h"
 #include "zlecenia.h"
+#include "sparkline.h"
 
 
 /* stan lokalny uslugi — po jednej kopii na modul (Etap 1a) */
 static struct agenda *Anew = NULL, *Aserv = NULL;
+
+/* Historia pomiarow jednego czujnika (wykres na pulpicie). Inny rekord
+   agendy niz poprzednio - historia od nowa. */
+static struct hist sim_hist;
+static const struct agenda *sim_hist_owner = NULL;
+
+int sensor_sim_history(const struct agenda *A, float *out, int max)
+{
+    if (A == NULL || A != sim_hist_owner) return 0;
+    return hist_last(&sim_hist, out, max);
+}
 
 int sensor_sim_start_demo(void)
 {
@@ -51,6 +63,7 @@ int sensor_sim_start_demo(void)
 
     result = insert_to_agenda(A);
     free_agenda_mem(A);
+    sim_hist_owner = NULL; /* nowy rekord moze dostac adres poprzedniego */
     return result;
 }
 
@@ -115,6 +128,11 @@ int sensor_sim_main(void *DA)
 
     /* zapisz wynik do rt_data */
     A->rt.value = value;
+    if (A != sim_hist_owner) {
+        hist_clear(&sim_hist);
+        sim_hist_owner = A;
+    }
+    hist_push(&sim_hist, value);
 
     if (A->rt.elapsed <= 0.0f) {
         A->rt.val_max = value;
