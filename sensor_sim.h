@@ -23,5 +23,8 @@ int   dec_sensor_sim(int decyzja, int kod_decyzji, int nr_dec,
                      int kod_uslugi, int np, int *nr_rekordu);
 int   sensor_sim_start_demo(void);
 int   sensor_sim_stop_demo(void);
+/* Ostatnie pomiary czujnika A (najwyzej max, od najstarszego); 0 gdy brak. */
+struct agenda;
+int   sensor_sim_history(const struct agenda *A, float *out, int max);
 
 #endif /* SENSOR_SIM_H */

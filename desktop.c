@@ -7,6 +7,7 @@
 #include "dek_budz.h"
 #include "sensor_sim.h"
 #include "desktop.h"
+#include "sparkline.h"
 
 #define DESK_MAX_WIDTH 100  /* szerzej nie rozciagamy kafelkow */
 #define DESK_TILE_H    5    /* ramka + 3 wiersze tresci */
@@ -22,6 +23,7 @@ static const unsigned int DESK_HEAD  = TERM_WHITE | MTERM_HILIGHT | TERM_BLUE_BG
 static const unsigned int DESK_ALARM = TERM_WHITE | MTERM_HILIGHT | TERM_RED_BG;
 static const unsigned int DESK_ICON  = TERM_WHITE | TERM_CYAN_BG;
 static const unsigned int DESK_SEL   = TERM_BLACK | TERM_YELLOW_BG;
+static const unsigned int DESK_CHART = TERM_BLUE | TERM_WHITE_BG;
 
 int desktop_active = 0;
 static time_t desk_start = 0;  /* poczatek pracy - do licznika czasu pracy */
@@ -105,6 +107,32 @@ static void desk_top_bar(time_t now)
     term_printf(0, MX_MAX + 1 - (int)strlen(right), DESK_BAR, "%s", right);
 }
 
+/* Wykres ostatnich pomiarow czujnika w wierszu kafelka; probki poza
+   progami alarmu na czerwono. Skala obejmuje progi i zakres pomiarow. */
+static void desk_sensor_chart(int y, int x, int w, const struct agenda *A)
+{
+    float v[HIST_MAX], lo, hi;
+    char line[HIST_MAX + 1];
+    const struct sensor_sim *S = (const struct sensor_sim *)A->data;
+    int i, n;
+
+    term_printf(y, x, DESK_TILE, "%*s", w, "");
+    if (w > HIST_MAX) w = HIST_MAX;
+    n = sensor_sim_history(A, v, w);
+    if (n == 0) {
+        term_printf(y, x, DESK_TILE, "%-*.*s", w, w, L_DESK_IOT_WAIT);
+        return;
+    }
+    lo = S->thr_min < A->rt.val_min ? S->thr_min : A->rt.val_min;
+    hi = S->thr_max > A->rt.val_max ? S->thr_max : A->rt.val_max;
+    sparkline(v, n, lo, hi, line);
+    for (i = 0; i < n; i++) {
+        char c[2] = {line[i], 0};
+        int out = v[i] > S->thr_max || v[i] < S->thr_min;
+        term_printf(y, x + i, out ? DESK_ALARM : DESK_CHART, "%s", c);
+    }
+}
+
 static void desk_tiles(int y, int x0, int width, const struct desk_info *d, time_t now)
 {
     char l[3][160];  /* z zapasem: nazwa budzika ma do 77 znakow */
@@ -141,17 +169,20 @@ static void desk_tiles(int y, int x0, int width, const struct desk_info *d, time
     memset(a, 0, sizeof(a));
     if (d->sensor != NULL) {
         const struct rt_data *r = &d->sensor->rt;
-        snprintf(l[0], sizeof(l[0]), L_DESK_IOT_VALUE, r->value);
-        snprintf(l[1], sizeof(l[1]), L_DESK_IOT_RANGE, r->val_min, r->val_max);
-        snprintf(l[2], sizeof(l[2]), "%s",
+        const struct sensor_sim *S = (const struct sensor_sim *)d->sensor->data;
+        snprintf(l[0], sizeof(l[0]), L_DESK_IOT_VALUE, r->value,
                  r->alarm == RT_ALARM_OK ? L_DESK_IOT_OK : L_DESK_IOT_ALARM);
-        if (r->alarm != RT_ALARM_OK) a[2] = DESK_ALARM;
+        if (r->alarm != RT_ALARM_OK) a[0] = DESK_ALARM;
+        l[1][0] = '\0';
+        snprintf(l[2], sizeof(l[2]), L_DESK_IOT_RANGE, r->val_min, r->val_max,
+                 S->thr_min, S->thr_max);
     } else {
         snprintf(l[0], sizeof(l[0]), "%s", L_DESK_IOT_OFF);
         snprintf(l[1], sizeof(l[1]), "%s", L_DESK_IOT_HINT);
         l[2][0] = '\0';
     }
     desk_tile(y, x0, tw, L_DESK_TILE_IOT, l, a);
+    if (d->sensor != NULL) desk_sensor_chart(y + 2, x0 + 2, tw - 4, d->sensor);
 
     /* System */
     memset(a, 0, sizeof(a));

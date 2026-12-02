@@ -38,7 +38,7 @@ desktopu:
 - górny pasek z nazwą systemu, datą i zegarem,
 - kafelki stanu odświeżane co sekundę: `BUDZIKI` (liczba i najbliższy budzik
   z odliczaniem), `HARMONOGRAM RT` (aktywne zadania, kolejka, alarmy),
-  `CZUJNIK IoT` (wartość, min/max, alarm), `SYSTEM` (czas pracy, węzeł, pamięć),
+  `CZUJNIK IoT` (wartość, alarm, wykres ostatnich pomiarów, progi), `SYSTEM` (czas pracy, węzeł, pamięć),
 - ikony aplikacji - repo jest ustawione w tryb prezentacyjny, więc widoczne są
   tylko:
   - `[1] Budzik`
@@ -259,6 +259,7 @@ sudo apt-get install libpaho-mqtt-dev
 
 - `core.c` - start systemu, pętla pulpitu
 - `desktop.c` - pulpit (ekran startowy): kafelki stanu i ikony aplikacji
+- `sparkline.c` - historia pomiarów i wykres ASCII w kafelku czujnika
 - `core.h` - wspólny stan aplikacji dla modułów (usługa, kolory, pasek statusu)
 - `scheduler.c` - scheduler RT (agenda, kolejka)
 - `zlecenia.c` - wspólne formularze i decyzje modułów usług
