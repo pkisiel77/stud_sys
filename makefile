@@ -5,7 +5,12 @@
 
 CC     = gcc
 CFLAGS = -D_NCURSES_ -I. -Iblank -Iopcjesys -Wall -Wextra
+# ncursesw (znaki Unicode); na macOS systemowe libncurses ma juz szerokie znaki
+ifeq ($(shell uname),Darwin)
 LDFLAGS = -lncurses -lm
+else
+LDFLAGS = -lncursesw -lm
+endif
 TARGET  = stud_sys
 OBJDIR  = obj
 DOC_VERSION := $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
@@ -66,6 +71,7 @@ SRCS = core.c \
        mqtt_pub.c \
        sensor_sim.c \
        sparkline.c \
+       tv.c \
        powiadom.c \
        rtlog.c \
        konta.c \

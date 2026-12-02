@@ -7,7 +7,7 @@ Ten dokument służy do szybkiego uruchomienia `stud_sys` bez czytania pełnej d
 ## Wymagania
 
 - `gcc`
-- `ncurses`
+- `ncurses` z szerokimi znakami (`ncursesw`), terminal w UTF-8
 
 Opcjonalnie:
 

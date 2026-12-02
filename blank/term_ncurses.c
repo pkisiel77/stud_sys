@@ -10,6 +10,7 @@
 --------------------------------------*/
 
 #include "term_ncurses.h"
+#include <langinfo.h>
 #include <locale.h>
 #include <signal.h>
 #include <stdlib.h>
@@ -38,6 +39,9 @@ static int terminal_initialized = 0;
 static int cleanup_registered = 0;
 static volatile sig_atomic_t stop_requested = 0;
 static int available_color_pairs = 1;
+static int utf8_terminal = 0;               /* term_unicode() */
+static attr_t shadow_attrs = A_DIM;         /* cien: ciemnoszary na czarnym */
+static short shadow_pair = 8;               /* bialy na czarnym (+ A_DIM) */
 
 /* Color pair definitions - map Windows colors to ncurses */
 #define COLOR_PAIR_COUNT 64
@@ -103,6 +107,19 @@ void init_ncurses_colors(void)
             }
         }
     }
+    /* Terminal z 64 parami (np. TERM=xterm) nie ma pary 64 (bialy na bialym,
+       potrzebny do jasnych ramek szarych dialogow): zajmuje ona miejsce
+       pary 1 (czarny na czarnym - niewidoczny tekst, nieuzywany). */
+    if (COLOR_PAIRS <= COLOR_PAIR_COUNT)
+        init_pair(1, COLOR_WHITE, COLOR_WHITE);
+    /* Cien: jasny czarny (kolor 8) na czarnym, gdy terminal ma 16 kolorow;
+       inaczej przyciemniony bialy na czarnym (para 8). */
+    if (COLORS >= 16 && COLOR_PAIRS > COLOR_PAIR_COUNT + 1)
+    {
+        init_pair((short)(COLOR_PAIR_COUNT + 1), 8, COLOR_BLACK);
+        shadow_pair = (short)(COLOR_PAIR_COUNT + 1);
+        shadow_attrs = A_NORMAL;
+    }
 }
 
 int map_attr_to_color_pair(unsigned int attr)
@@ -117,7 +134,9 @@ int map_attr_to_color_pair(unsigned int attr)
     /* Calculate color pair index */
     int pair_idx = bg * 8 + fg + 1;
 
-    if (pair_idx >= available_color_pairs || pair_idx >= COLOR_PAIR_COUNT)
+    if (pair_idx == COLOR_PAIR_COUNT && available_color_pairs <= COLOR_PAIR_COUNT)
+        pair_idx = 1; /* bialy na bialym - patrz init_ncurses_colors() */
+    if (pair_idx >= available_color_pairs || pair_idx > COLOR_PAIR_COUNT)
     {
         pair_idx = 0;
     }
@@ -130,6 +149,10 @@ void InitConsole(void)
     if (terminal_initialized) return;
 
     setlocale(LC_ALL, "");
+    {
+        const char *cs = nl_langinfo(CODESET);
+        utf8_terminal = cs != NULL && (strcmp(cs, "UTF-8") == 0 || strcmp(cs, "utf8") == 0);
+    }
     initscr(); /* Initialize ncurses */
     terminal_initialized = 1;
     cbreak(); /* Disable line buffering */
@@ -460,30 +483,33 @@ void clear_cur(char z)
 int term_save_image(int y0, int x0, char* bufor, int dlug)
 {
     int i;
-    chtype *cells = (chtype *)bufor;
+    cchar_t *cells = (cchar_t *)bufor;
+    static const wchar_t spacja[2] = {L' ', 0};
 
-    if (dlug == 0) return (int)sizeof(chtype);
-    if (bufor == NULL || dlug < 0) return (int)sizeof(chtype);
+    if (dlug == 0) return (int)sizeof(cchar_t);
+    if (bufor == NULL || dlug < 0) return (int)sizeof(cchar_t);
 
     for (i = 0; i < dlug; i++)
     {
         int x = x0 + i;
-        cells[i] = (y0 >= 0 && y0 <= y_max && x >= 0 && x <= x_max)
-                   ? mvinch(y0, x) : (chtype)' ';
+        if (y0 >= 0 && y0 <= y_max && x >= 0 && x <= x_max)
+            mvin_wch(y0, x, &cells[i]);
+        else
+            setcchar(&cells[i], spacja, A_NORMAL, 0, NULL);
     }
-    return (int)sizeof(chtype);
+    return (int)sizeof(cchar_t);
 }
 
 void term_restore_image(int y0, int x0, char* bufor, int dlug)
 {
     int i;
-    chtype *cells = (chtype *)bufor;
+    cchar_t *cells = (cchar_t *)bufor;
 
     if (bufor == NULL || dlug <= 0 || y0 < 0 || y0 > y_max) return;
     for (i = 0; i < dlug; i++)
     {
         int x = x0 + i;
-        if (x >= 0 && x <= x_max) mvaddch(y0, x, cells[i]);
+        if (x >= 0 && x <= x_max) mvadd_wch(y0, x, &cells[i]);
     }
 }
 
@@ -501,37 +527,100 @@ void term_flush(void)
     refresh();
 }
 
-void ramka_graficzna(int yp, int xp, int ym, int xm, unsigned int attr)
+int term_unicode(void)
 {
+    return utf8_terminal;
+}
+
+/* Jeden znak semigraficzny w biezacym kolorze. */
+static void znak_xy(int y, int x, const wchar_t *u, chtype acs)
+{
+    if (y < 0 || y > y_max || x < 0 || x > x_max) return;
+    if (utf8_terminal) mvaddwstr(y, x, u);
+    else mvaddch(y, x, acs);
+}
+
+void term_znak(int y, int x, int znak, int ile, unsigned int attr)
+{
+    const wchar_t *u;
+    chtype acs;
+    int i;
+    switch (znak)
+    {
+    case TZ_SHADE:      u = L"\u2591"; acs = ACS_CKBOARD; break;
+    case TZ_BLOCK:      u = L"\u25a0"; acs = ACS_BLOCK;   break;
+    case TZ_LOWHALF:    u = L"\u2584"; acs = ' ';         break;
+    case TZ_UPHALF:     u = L"\u2580"; acs = ' ';         break;
+    case TZ_HLINE:      u = L"\u2500"; acs = ACS_HLINE;   break;
+    case TZ_VLINE:      u = L"\u2502"; acs = ACS_VLINE;   break;
+    case TZ_ARROW_UP:   u = L"\u2191"; acs = ACS_UARROW;  break;
+    case TZ_ARROW_DOWN: u = L"\u2193"; acs = ACS_DARROW;  break;
+    case TZ_MENU:       u = L"\u2261"; acs = '=';         break;
+    default:            u = L" ";      acs = ' ';         break;
+    }
+    term_color(attr);
+    for (i = 0; i < ile; i++) znak_xy(y, x + i, u, acs);
+}
+
+static void ramka(int yp, int xp, int ym, int xm, unsigned int attr, int podwojna)
+{
+    static const wchar_t *d[6] = {L"\u2554", L"\u2557", L"\u255a", L"\u255d", L"\u2550", L"\u2551"};
+    static const wchar_t *p[6] = {L"\u250c", L"\u2510", L"\u2514", L"\u2518", L"\u2500", L"\u2502"};
+    const wchar_t **u = podwojna ? d : p;
+    int x, y;
+
     if (xp < 0) xp = 0;
     if (yp < 0) yp = 0;
     if (xm > x_max) xm = x_max;
     if (ym > y_max) ym = y_max;
     if (xp >= xm || yp >= ym) return;
 
-    /* Draw a box frame */
     term_color(attr);
-
-    /* Draw corners and borders using line-drawing characters */
-    mvaddch(yp, xp, ACS_ULCORNER);
-    mvaddch(yp, xm, ACS_URCORNER);
-    mvaddch(ym, xp, ACS_LLCORNER);
-    mvaddch(ym, xm, ACS_LRCORNER);
-
-    /* Draw horizontal lines */
-    for (int x = xp + 1; x < xm; x++)
+    znak_xy(yp, xp, u[0], ACS_ULCORNER);
+    znak_xy(yp, xm, u[1], ACS_URCORNER);
+    znak_xy(ym, xp, u[2], ACS_LLCORNER);
+    znak_xy(ym, xm, u[3], ACS_LRCORNER);
+    for (x = xp + 1; x < xm; x++)
     {
-        mvaddch(yp, x, ACS_HLINE);
-        mvaddch(ym, x, ACS_HLINE);
+        znak_xy(yp, x, u[4], ACS_HLINE);
+        znak_xy(ym, x, u[4], ACS_HLINE);
     }
-
-    /* Draw vertical lines */
-    for (int y = yp + 1; y < ym; y++)
+    for (y = yp + 1; y < ym; y++)
     {
-        mvaddch(y, xp, ACS_VLINE);
-        mvaddch(y, xm, ACS_VLINE);
+        znak_xy(y, xp, u[5], ACS_VLINE);
+        znak_xy(y, xm, u[5], ACS_VLINE);
     }
+}
 
+void ramka_graficzna(int yp, int xp, int ym, int xm, unsigned int attr)
+{
+    ramka(yp, xp, ym, xm, attr, 1);
+}
+
+void ramka_pojedyncza(int yp, int xp, int ym, int xm, unsigned int attr)
+{
+    ramka(yp, xp, ym, xm, attr, 0);
+}
+
+static void cien_komorka(int y, int x)
+{
+    cchar_t c;
+    wchar_t wch[CCHARW_MAX + 1];
+    attr_t a;
+    short pair;
+    if (y < 0 || y > y_max || x < 0 || x > x_max) return;
+    if (mvin_wch(y, x, &c) == ERR) return;
+    if (getcchar(&c, wch, &a, &pair, NULL) == ERR) return;
+    setcchar(&c, wch, (a & A_ALTCHARSET) | shadow_attrs, shadow_pair, NULL);
+    mvadd_wch(y, x, &c);
+}
+
+void term_cien(int yp, int xp, int ym, int xm)
+{
+    int x, y;
+    for (y = yp + 1; y <= ym + 1; y++)
+        for (x = xm + 1; x <= xm + 2; x++) cien_komorka(y, x);
+    for (x = xp + 2; x <= xm; x++) cien_komorka(ym + 1, x);
 }
 
 void ustaw_okno_graficzne(void)

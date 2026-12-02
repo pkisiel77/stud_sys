@@ -3,26 +3,20 @@
 #include "loc.h"
 #include "core.h"
 #include "ui_wpis.h"
+#include "tv.h"
 
 void ui_rysuj_okno(int yp, int xp, int ym, int xm, char *tytul,
                    char *wiersze[], int n, int sel, int dx)
 {
-    int i, x, y;
-    unsigned int att;
-    Okno(yp, xp, ym, xm, attr);
-    maluj_ramke(yp, xp, ym, xm, attr);
-    if (tytul != NULL) {
-        int xt = xp + ((xm - xp + 1) - (int)strlen(tytul)) / 2;
-        if (xt < xp + 1) xt = xp + 1;
-        term_type(yp, xt, tytul, 0, attr);
-    }
-    /* czyscimy cale wnetrze: po zmianie rozmiaru nie moze zostac
-       fragment poprzedniego okna */
+    int i, y;
+    /* okno w stylu Turbo Vision (tv.h): wnetrze czyszczone w calosci, wiec
+       po zmianie rozmiaru nie zostaje fragment poprzedniego okna */
+    tv_okno(yp, xp, ym, xm, tytul, 0, 1, TV_WIN_PLAIN);
     for (i = 0; i < ym - yp - 1; i++) {
         y = yp + 1 + i;
-        att = (i == sel) ? at_wpis : attr;
-        for (x = xp + 1; x < xm; x++) term_type(y, x, " ", 1, att);
-        if (i < n) term_type(y, xp + dx, wiersze[i], xm - xp - dx, att);
+        if (i == sel) term_printf(y, xp + 1, TV_WIN_SEL, "%*s", xm - xp - 1, "");
+        if (i < n) term_type(y, xp + dx, wiersze[i], xm - xp - dx,
+                             i == sel ? TV_WIN_SEL : TV_WIN_PLAIN);
     }
     if (sel >= 0) term_cur(yp + 1 + sel, xp + dx + 1);
 }
@@ -75,10 +69,11 @@ static int ui_wpis(char *buf, int rozmiar, int cyfry, ui_odswiez_fn odswiez,
     setcursor(cursor);
     for (;;) {
         if (odswiez != NULL) odswiez(0); /* okno modulu zostaje na ekranie */
+        term_printf(MY_MAX, 0, TV_MENU, "%*s", MX_MAX, "");
         if (cyfry)
-            term_printf(MY_MAX, X_L0, ATTR_A, L_BUDZ_PROMPT_INT, prompt, min_val, max_val, buf);
+            term_printf(MY_MAX, X_L0, TV_MENU, L_BUDZ_PROMPT_INT, prompt, min_val, max_val, buf);
         else
-            term_printf(MY_MAX, X_L0, ATTR_A, L_BUDZ_PROMPT_TXT, prompt, buf);
+            term_printf(MY_MAX, X_L0, TV_MENU, L_BUDZ_PROMPT_TXT, prompt, buf);
         ch = GET_char();   /* GET_char wola check_services(): scheduler dziala w trakcie wpisu */
         if (ch < 0) continue;                  /* timeout - nic nie wcisnieto */
         if (ch == 0) { GET_char(); continue; } /* klawisz specjalny (strzalka, F1..): pomijamy */
@@ -92,7 +87,7 @@ static int ui_wpis(char *buf, int rozmiar, int cyfry, ui_odswiez_fn odswiez,
             buf[len++] = (char)ch; buf[len] = 0;
         }
     }
-    term_printf(MY_MAX, X_L0, ATTR_A, "%-*s", MX_MAX, " ");
+    tv_status_aplikacji();
     setcursor(nocursor);
     return len;
 }
