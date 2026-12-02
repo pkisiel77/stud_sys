@@ -24,3 +24,6 @@ struct budzik
 void ustaw_czas_budzika(struct agenda *A, struct budzik *B);
 void budz_wczytaj_z_pliku(void);
 void budz_zapisz_do_pliku(void);
+/* Formularz nowego budzika otwarty spoza aplikacji (np. z pulpitu); tlo()
+   rysuje ekran pod formularzem (bez term_flush). 1 - zapisano, 0 - anulowano. */
+int budz_nowy_na_tle(void (*tlo)(void));

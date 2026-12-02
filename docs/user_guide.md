@@ -31,6 +31,13 @@ Na pulpicie: strzałki lub `Tab` - wybór ikony, `Enter` - otwarcie, `1`-`3` -
 otwarcie od razu, `Esc` - zakończenie pracy. Po powrocie z aplikacji zaznaczenie
 zostaje na niej, więc `Enter` otwiera ją ponownie.
 
+Szybkie akcje bez wchodzenia do aplikacji:
+
+- `N` - formularz nowego budzika otwiera się na pulpicie; po zapisie kafelek
+  `BUDZIKI` od razu pokazuje go z odliczaniem,
+- `S` - włącza lub wyłącza symulowany czujnik IoT (kafelek `CZUJNIK IoT`),
+- `R` - pełne przerysowanie ekranu (np. po zmianie rozmiaru terminala).
+
 ## 3. Sterowanie
 
 Podstawowe klawisze:
