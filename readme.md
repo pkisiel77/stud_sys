@@ -45,11 +45,15 @@ desktopu:
 - kafelki stanu odświeżane co sekundę: `BUDZIKI` (liczba i najbliższy budzik
   z odliczaniem), `HARMONOGRAM RT` (aktywne zadania, kolejka, alarmy),
   `CZUJNIK IoT` (wartość, alarm, wykres ostatnich pomiarów, progi), `SYSTEM` (operator, czas pracy, węzeł, pamięć; `W` wylogowuje),
-- ikony aplikacji - repo jest ustawione w tryb prezentacyjny, więc widoczne są
-  tylko:
+- ikony aplikacji - repo jest ustawione w tryb prezentacyjny, więc każdy
+  operator widzi:
   - `[1] Budzik`
   - `[2] Demo IoT` (symulowany czujnik)
   - `[3] Stan systemu`
+
+  a administrator (`admin`) dodatkowo moduły administracyjne:
+  - `[4] O systemie` - podgląd logu systemu i informacje o systemie
+  - `[5] MQTT` - konfiguracja publikacji pomiarów do brokera
 - dolny pasek z podpowiedzią klawiszy.
 
 Aplikację wybiera się strzałkami lub `Tab` i otwiera `Enter`, albo od razu

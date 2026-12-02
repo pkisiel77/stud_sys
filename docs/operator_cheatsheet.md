@@ -18,6 +18,7 @@ Ikony aplikacji:
 - `[1] Budzik`
 - `[2] Demo IoT`
 - `[3] Stan systemu`
+- `[4] O systemie`, `[5] MQTT` - tylko administrator (`admin` / `admin`)
 
 Strzałki / `Tab` - wybór, `Enter` - otwarcie, `1`-`3` - skrót,
 `N` - nowy budzik, `S` - czujnik wł./wył., `R` - przerysowanie, `Z` - zdarzenia,
