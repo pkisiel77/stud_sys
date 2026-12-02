@@ -37,7 +37,15 @@ Szybkie akcje bez wchodzenia do aplikacji:
 - `N` - formularz nowego budzika otwiera się na pulpicie; po zapisie kafelek
   `BUDZIKI` od razu pokazuje go z odliczaniem,
 - `S` - włącza lub wyłącza symulowany czujnik IoT (kafelek `CZUJNIK IoT`),
-- `R` - pełne przerysowanie ekranu (np. po zmianie rozmiaru terminala).
+- `R` - pełne przerysowanie ekranu (np. po zmianie rozmiaru terminala),
+- `Z` - dziennik ostatnich zdarzeń.
+
+Powiadomienia: zdarzenia systemu (budzik zadzwonił, zapisano budzik, czujnik
+włączony/wyłączony, czujnik wszedł w alarm lub wrócił do normy) pokazują się
+przez kilka sekund jako baner na dolnym pasku - alarmy na czerwono, informacje
+na żółto. Dowolny klawisz chowa baner (`Esc` wtedy tylko chowa baner, nie
+kończy pracy). Liczba nieprzeczytanych zdarzeń jest na górnym pasku
+(`[Z] nowe: N`); `Z` otwiera listę ostatnich 16 zdarzeń i zeruje licznik.
 
 ## 3. Sterowanie
 

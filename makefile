@@ -65,7 +65,8 @@ SRCS = core.c \
        randf.c \
        mqtt_pub.c \
        sensor_sim.c \
-       sparkline.c
+       sparkline.c \
+       powiadom.c
 
 OBJS = $(patsubst %.c,$(OBJDIR)/%.o,$(filter %.c,$(SRCS))) \
        $(patsubst %.C,$(OBJDIR)/%.o,$(filter %.C,$(SRCS)))

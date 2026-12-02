@@ -5,6 +5,7 @@
 #include "zlecenia.h"
 #include "core.h"
 #include "ui_wpis.h"
+#include "powiadom.h"
 /* extern struct agenda *Agenda; */
 
 
@@ -221,6 +222,7 @@ int budz_main(void *DA)
 	A=(struct agenda *)DA;
 	B=(struct budzik *)(A->data);
 	setalarm(); /* for(i=0;i<10;i++) printf("\a"); */
+	powiadom(POW_ALARM, L_POW_BUDZ_RING, B->godz, B->min, B->nazwa);
 	snprintf(tytul,sizeof(tytul),L_BUDZ_MAIN_TITLE);
 	snprintf(text,sizeof(text),L_BUDZ_REPORTED,B->godz,B->min);
 	snprintf(text1,sizeof(text1),L_BUDZ_NEXT_PING, (int)A->Interval/60,(int)A->Interval%60);
@@ -338,6 +340,7 @@ static int budz_nowy(void)
         ustaw_czas_budzika(A, B);
         insert_to_agenda(A);
         budz_zapisz_do_pliku();
+        powiadom(POW_INFO, L_POW_BUDZ_SAVED, B->godz, B->min, B->nazwa);
     }
     free_agenda_mem(A);
     return w == 3;

@@ -93,6 +93,7 @@ set(STUDSYS_COMMON_SOURCES
     mqtt_pub.c
     sensor_sim.c
     sparkline.c
+    powiadom.c
 )
 
 add_library(studsys_common OBJECT ${STUDSYS_COMMON_SOURCES})
@@ -149,6 +150,11 @@ if(BUILD_TESTING)
     target_include_directories(test_sparkline PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/tests")
     target_link_libraries(test_sparkline PRIVATE studsys_build_options)
     add_test(NAME test_sparkline COMMAND test_sparkline)
+
+    add_executable(test_powiadom tests/test_powiadom.c powiadom.c)
+    target_include_directories(test_powiadom PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+    target_link_libraries(test_powiadom PRIVATE studsys_build_options)
+    add_test(NAME test_powiadom COMMAND test_powiadom)
 
     # Smoke test UI: program w pseudoterminalu, ekran przez pyte (Python).
     # STUDSYS_UI_TESTS=AUTO - gdy jest Python z pyte; ON - wymagany (CI).
