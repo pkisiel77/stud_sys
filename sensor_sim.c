@@ -17,6 +17,7 @@
 #include "core.h"
 #include "zlecenia.h"
 #include "sparkline.h"
+#include "powiadom.h"
 
 
 /* stan lokalny uslugi — po jednej kopii na modul (Etap 1a) */
@@ -64,6 +65,7 @@ int sensor_sim_start_demo(void)
     result = insert_to_agenda(A);
     free_agenda_mem(A);
     sim_hist_owner = NULL; /* nowy rekord moze dostac adres poprzedniego */
+    if (result >= 0) powiadom(POW_INFO, "%s", L_POW_IOT_ON);
     return result;
 }
 
@@ -80,6 +82,7 @@ int sensor_sim_stop_demo(void)
             n++;
         }
     }
+    if (n > 0) powiadom(POW_INFO, "%s", L_POW_IOT_OFF);
     return n;
 }
 
@@ -142,8 +145,17 @@ int sensor_sim_main(void *DA)
         if (value < A->rt.val_min) A->rt.val_min = value;
     }
 
-    A->rt.alarm = (value > S->thr_max || value < S->thr_min)
-                  ? RT_ALARM_RANGE : RT_ALARM_OK;
+    {
+        int poprz = A->rt.alarm;
+        A->rt.alarm = (value > S->thr_max || value < S->thr_min)
+                      ? RT_ALARM_RANGE : RT_ALARM_OK;
+        if (A->rt.alarm != poprz) {
+            if (A->rt.alarm == RT_ALARM_OK)
+                powiadom(POW_INFO, L_POW_IOT_OK, value);
+            else
+                powiadom(POW_ALARM, L_POW_IOT_ALARM, value, S->thr_min, S->thr_max);
+        }
+    }
 
     A->rt.elapsed += 1.0f;
     /* Jedna probka konczy pojedyncze wykonanie. Scheduler ponownie doda

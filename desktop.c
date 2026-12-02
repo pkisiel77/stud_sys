@@ -8,6 +8,8 @@
 #include "sensor_sim.h"
 #include "desktop.h"
 #include "sparkline.h"
+#include "powiadom.h"
+#include "ui_wpis.h"
 
 #define DESK_MAX_WIDTH 100  /* szerzej nie rozciagamy kafelkow */
 #define DESK_TILE_H    5    /* ramka + 3 wiersze tresci */
@@ -24,6 +26,10 @@ static const unsigned int DESK_ALARM = TERM_WHITE | MTERM_HILIGHT | TERM_RED_BG;
 static const unsigned int DESK_ICON  = TERM_WHITE | TERM_CYAN_BG;
 static const unsigned int DESK_SEL   = TERM_BLACK | TERM_YELLOW_BG;
 static const unsigned int DESK_CHART = TERM_BLUE | TERM_WHITE_BG;
+static const unsigned int DESK_NOTE  = TERM_BLACK | TERM_YELLOW_BG;
+
+#define DESK_BANNER_SEC 8   /* jak dlugo baner zdarzenia zaslania pasek */
+static int desk_banner = 0; /* != 0: pokazuj najnowsze zdarzenie na pasku */
 
 int desktop_active = 0;
 static time_t desk_start = 0;  /* poczatek pracy - do licznika czasu pracy */
@@ -105,6 +111,38 @@ static void desk_top_bar(time_t now)
              t->tm_hour, t->tm_min, t->tm_sec);
     term_printf(0, 0, DESK_BAR, "%-*.*s", MX_MAX + 1, MX_MAX + 1, L_DESK_TITLE);
     term_printf(0, MX_MAX + 1 - (int)strlen(right), DESK_BAR, "%s", right);
+    if (powiadom_nieprzeczytane() > 0) {
+        char nowe[24];
+        snprintf(nowe, sizeof(nowe), L_DESK_NEW, powiadom_nieprzeczytane());
+        term_printf(0, MX_MAX + 1 - (int)strlen(right) - (int)strlen(nowe) - 1,
+                    DESK_ALARM, "%s", nowe);
+    }
+}
+
+/* Najnowsze zdarzenie, gdy baner ma byc widoczny; inaczej NULL. */
+static const struct pow_zdarzenie *desk_banner_event(time_t now)
+{
+    const struct pow_zdarzenie *z = powiadom_zdarzenie(0);
+    if (!desk_banner || z == NULL || now - z->czas >= DESK_BANNER_SEC) return NULL;
+    return z;
+}
+
+/* Dolny pasek: baner najnowszego zdarzenia albo podpowiedz klawiszy. */
+static void desk_bottom_bar(time_t now)
+{
+    const struct pow_zdarzenie *z = desk_banner_event(now);
+    char line[160];
+    if (z == NULL) {
+        term_printf(MY_MAX, 0, DESK_BAR, "%-*.*s", MX_MAX + 1, MX_MAX + 1, L_DESK_HELP);
+        return;
+    }
+    {
+        struct tm *t = localtime(&z->czas);
+        snprintf(line, sizeof(line), " [!] %02d:%02d:%02d  %s%s", t->tm_hour, t->tm_min,
+                 t->tm_sec, z->tekst, L_DESK_BANNER_MORE);
+    }
+    term_printf(MY_MAX, 0, z->rodzaj == POW_ALARM ? DESK_ALARM : DESK_NOTE,
+                "%-*.*s", MX_MAX + 1, MX_MAX + 1, line);
 }
 
 /* Wykres ostatnich pomiarow czujnika w wierszu kafelka; probki poza
@@ -244,7 +282,7 @@ static void desk_draw(const struct desktop_app apps[], int n, int sel, time_t no
     desk_tiles(y, x0, width, &d, now);
     y += 2 * (DESK_TILE_H + 1) + 1;
     desk_icons(y, x0, width, apps, n, sel);
-    term_printf(MY_MAX, 0, DESK_BAR, "%-*.*s", MX_MAX + 1, MX_MAX + 1, L_DESK_HELP);
+    desk_bottom_bar(now);
 }
 
 static void desk_render(const struct desktop_app apps[], int n, int sel, time_t now)
@@ -262,6 +300,48 @@ static void desk_tlo(void)
     desk_draw(desk_apps_cur, desk_n_cur, desk_sel_cur, time(NULL));
 }
 
+/* Okno dziennika zdarzen nad pulpitem (odswiezanym pod spodem). */
+static void desk_events_draw(int wymus)
+{
+    static time_t ostatnio = 0;
+    char rows[POW_MAX][POW_TEXT + 16];
+    char *w[POW_MAX + 1];
+    time_t now = time(NULL);
+    int i, n, width, xp, yp;
+
+    if (!wymus && now == ostatnio) return;
+    ostatnio = now;
+    desk_draw(desk_apps_cur, desk_n_cur, desk_sel_cur, now);
+    n = powiadom_liczba();
+    if (n > MY_MAX - 6) n = MY_MAX - 6;
+    for (i = 0; i < n; i++) {
+        const struct pow_zdarzenie *z = powiadom_zdarzenie(i);
+        struct tm *t = localtime(&z->czas);
+        snprintf(rows[i], sizeof(rows[i]), "%s %02d:%02d:%02d  %s",
+                 z->rodzaj == POW_ALARM ? "!" : " ",
+                 t->tm_hour, t->tm_min, t->tm_sec, z->tekst);
+        w[i] = rows[i];
+    }
+    if (n == 0) { snprintf(rows[0], sizeof(rows[0]), "%s", L_DESK_EVENTS_NONE); w[0] = rows[0]; n = 1; }
+    w[n] = "<Esc>";
+    width = MX_MAX - 7;
+    if (width > POW_TEXT + 14) width = POW_TEXT + 14;
+    xp = (MX_MAX + 1 - width) / 2;
+    yp = 2;
+    ui_rysuj_okno(yp, xp, yp + n + 2, xp + width, L_DESK_EVENTS, w, n + 1, -1, 2);
+    term_flush();
+}
+
+static void desk_events(const struct desktop_app apps[], int n, int sel)
+{
+    int ch;
+    desk_apps_cur = apps; desk_n_cur = n; desk_sel_cur = sel;
+    desk_banner = 0;
+    ch = ui_czekaj_klawisz(desk_events_draw);
+    if (ch == SPEC) GET_char();  /* kod klawisza specjalnego */
+    powiadom_przeczytane();
+}
+
 /* Szybkie akcje: klawisz obsluzony -> 1. */
 static int desk_action(int key, const struct desktop_app apps[], int n, int sel)
 {
@@ -273,6 +353,9 @@ static int desk_action(int key, const struct desktop_app apps[], int n, int sel)
         return 1;
     case 's': case 'S':
         if (sensor_sim_stop_demo() == 0) sensor_sim_start_demo();
+        return 1;
+    case 'z': case 'Z':
+        desk_events(apps, n, sel);
         return 1;
     case 'r': case 'R':
         return 1;
@@ -287,6 +370,7 @@ int desktop_run(const struct desktop_app apps[], int n, int sel)
 {
     int key, force = 1, last_w = -1, last_h = -1, result = -1;
     time_t last = 0, now;
+    unsigned seq = powiadom_numer();
 
     if (desk_start == 0) desk_start = time(NULL);
     if (sel < 0 || sel >= n) sel = 0;
@@ -295,6 +379,13 @@ int desktop_run(const struct desktop_app apps[], int n, int sel)
     for (;;) {
         now = time(NULL);
         if (MX_MAX != last_w || MY_MAX != last_h) force = 1;
+        if (powiadom_numer() != seq) {
+            /* nowe zdarzenie: baner na pasku; pelne przerysowanie, bo okno
+               budzika (budz_main) moglo zostac na ekranie */
+            seq = powiadom_numer();
+            desk_banner = 1;
+            force = 1;
+        }
         if (force) {
             term_fill(DESK_BG);
             last_w = MX_MAX;
@@ -308,6 +399,12 @@ int desktop_run(const struct desktop_app apps[], int n, int sel)
 
         key = GET_char();
         if (key < 0) continue;
+        if (desk_banner_event(now) != NULL) {
+            /* klawisz chowa baner; Esc tylko go chowa, nie konczy pracy */
+            desk_banner = 0;
+            force = 1;
+            if (key == Esc) continue;
+        }
         if (key == Esc) break;
         if (key == CR || key == NLCR) { result = sel; break; }
         if (key >= '1' && key < '1' + n) { result = key - '1'; break; }

@@ -14,7 +14,7 @@ Ikony aplikacji:
 - `[3] Stan systemu`
 
 Strzałki / `Tab` - wybór, `Enter` - otwarcie, `1`-`3` - skrót,
-`N` - nowy budzik, `S` - czujnik wł./wył., `R` - przerysowanie,
+`N` - nowy budzik, `S` - czujnik wł./wył., `R` - przerysowanie, `Z` - zdarzenia,
 `Esc` - zakończenie pracy.
 
 ## Klawisze

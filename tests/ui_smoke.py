@@ -4,7 +4,7 @@ usage: ui_smoke.py <binary> <PL|EN>
 
 Scenariusz: pulpit -> Budzik (dodanie, wpis nazwy, zapis) -> kafelek
 budzika na pulpicie -> skrot 1 -> usuniecie -> Stan systemu -> szybkie
-akcje pulpitu (S czujnik wl/wyl, N nowy budzik) -> wyjscie Esc z kodem 0. HOME i katalog roboczy to
+akcje pulpitu (S czujnik wl/wyl z banerem, Z dziennik, N nowy budzik) -> wyjscie Esc z kodem 0. HOME i katalog roboczy to
 katalog tymczasowy, wiec test nie dotyka plikow uzytkownika.
 """
 import os
@@ -24,10 +24,10 @@ COLS, ROWS = 100, 36
 KEYS = {"ENTER": b"\r", "ESC": b"\x1b", "DOWN": b"\x1b[B", "UP": b"\x1b[A"}
 
 TXT = {
-    "PL": {"menu": "PULPIT", "budzik": "Budzik", "kafel": "Najblizszy: ", "iot_on": "Wartosc:", "iot_off": "Czujnik wylaczony", "lista": "LISTA BUDZIKOW",
+    "PL": {"menu": "PULPIT", "budzik": "Budzik", "kafel": "Najblizszy: ", "iot_on": "Wartosc:", "iot_off": "Czujnik wylaczony", "pow_on": "Czujnik IoT wlaczony", "pasek": "Esc: koniec", "dziennik": "ZDARZENIA", "lista": "LISTA BUDZIKOW",
            "dodaj": "+++ Dodaj nowy budzik +++", "nowy": "Wpisz do agendy",
            "usun": "Usun budzik", "stan": "STAN SYSTEMU"},
-    "EN": {"menu": "DESKTOP", "budzik": "Alarm", "kafel": "Next: ", "iot_on": "Value:", "iot_off": "Sensor is off", "lista": "ALARM LIST",
+    "EN": {"menu": "DESKTOP", "budzik": "Alarm", "kafel": "Next: ", "iot_on": "Value:", "iot_off": "Sensor is off", "pow_on": "IoT sensor started", "pasek": "Esc: quit", "dziennik": "EVENTS", "lista": "ALARM LIST",
            "dodaj": "+++ Add new alarm +++", "nowy": "Save to agenda",
            "usun": "Delete alarm", "stan": "SYSTEM STATUS"},
 }
@@ -185,6 +185,14 @@ def main():
         # szybkie akcje pulpitu: S - czujnik wl/wyl, N - nowy budzik
         prog.type("s")
         prog.wait_for(t["iot_on"])
+        prog.wait_for(t["pow_on"])    # baner powiadomienia na pasku zadan
+
+        # Z: dziennik zdarzen, Esc zamyka
+        prog.type("z")
+        prog.wait_for(t["dziennik"])
+        prog.key("ESC")
+        prog.wait_gone(t["dziennik"])
+
         prog.type("s")
         prog.wait_for(t["iot_off"])
         prog.type("n")
@@ -197,6 +205,10 @@ def main():
         prog.key("ENTER")
         prog.wait_gone(t["nowy"])
         prog.wait_for("Szybki")       # kafelek BUDZIKI na pulpicie
+
+        # baner "ustawiono budzik": pierwszy Esc tylko go chowa
+        prog.key("ESC")
+        prog.wait_for(t["pasek"])
 
         # wyjscie z programu
         prog.key("ESC")

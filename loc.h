@@ -371,7 +371,18 @@
 #define L_DESK_DESC_BUDZIK  "Alarm - list, add and edit alarms"
 #define L_DESK_DESC_IOT     "IoT demo - start the simulated sensor and watch it live"
 #define L_DESK_DESC_STATUS  "System status - live view of the RT scheduler"
-#define L_DESK_HELP         " <->: select  Enter: open  1-3: app  N: new alarm  S: sensor on/off  Esc: quit"
+/* ===== Notifications (powiadom.c) ===== */
+#define L_POW_BUDZ_RING     "Alarm %02d:%02d: %s"
+#define L_POW_BUDZ_SAVED    "Alarm set for %02d:%02d: %s"
+#define L_POW_IOT_ALARM     "IoT sensor ALARM: %.2f outside %.0f-%.0f"
+#define L_POW_IOT_OK        "IoT sensor back in range: %.2f"
+#define L_POW_IOT_ON        "IoT sensor started"
+#define L_POW_IOT_OFF       "IoT sensor stopped"
+#define L_DESK_NEW          " [Z] %d new "
+#define L_DESK_BANNER_MORE  "   (Z: events)"
+#define L_DESK_EVENTS       " EVENTS "
+#define L_DESK_EVENTS_NONE  "No events yet"
+#define L_DESK_HELP         " <->/Enter: select  1-3: app  N: new alarm  S: sensor  Z: events  Esc: quit"
 
 #else /* LANG_PL — default */
 
@@ -408,7 +419,18 @@
 #define L_DESK_DESC_BUDZIK  "Budzik - lista, dodawanie i edycja budzikow"
 #define L_DESK_DESC_IOT     "Demo IoT - uruchomienie symulowanego czujnika i podglad na zywo"
 #define L_DESK_DESC_STATUS  "Stan systemu - podglad harmonogramu RT na zywo"
-#define L_DESK_HELP         " <->: wybor  Enter: otworz  1-3: aplikacja  N: budzik  S: czujnik  Esc: koniec"
+/* ===== Powiadomienia (powiadom.c) ===== */
+#define L_POW_BUDZ_RING     "Budzik %02d:%02d: %s"
+#define L_POW_BUDZ_SAVED    "Ustawiono budzik na %02d:%02d: %s"
+#define L_POW_IOT_ALARM     "Czujnik IoT ALARM: %.2f poza %.0f-%.0f"
+#define L_POW_IOT_OK        "Czujnik IoT wrocil do normy: %.2f"
+#define L_POW_IOT_ON        "Czujnik IoT wlaczony"
+#define L_POW_IOT_OFF       "Czujnik IoT wylaczony"
+#define L_DESK_NEW          " [Z] nowe: %d "
+#define L_DESK_BANNER_MORE  "   (Z: zdarzenia)"
+#define L_DESK_EVENTS       " ZDARZENIA "
+#define L_DESK_EVENTS_NONE  "Brak zdarzen"
+#define L_DESK_HELP         " <-> Enter: wybor  1-3: aplik.  N: budzik  S: czujnik  Z: zdarzenia  Esc: koniec"
 
 /* ===== Budzik ===== */
 #define L_BUDZ_MAIN_TITLE    " BUDZIK: <Ent> - wylaczenie sygnalu; <Esc> - usuniecie monitu "
