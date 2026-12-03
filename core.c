@@ -4,6 +4,7 @@
 #include "blank/moje.h"
 #include "core.h"
 #include "tv.h"
+#include "zadania.h"
 struct agenda* Agenda = NULL;
 int X_time = 30, X_tyt = 3, Liczba_opcji; /* X_tyt: za znakiem menu paska (tv.h) */
 // kolory poczatkowe
@@ -57,10 +58,16 @@ static const struct desktop_app desk_apps[] = {
 
 /*******************************************************************/
 
+static const char* zadania_plik = NULL; /* --zadania PLIK (NULL - domyslny) */
+
+static void uzycie(const char* prog)
+{
+    fprintf(stderr, L_CORE_USAGE, prog);
+}
+
 int main(int argc, char* argv[])
 {
-    (void)argc; (void)argv;
-    int ret, Ret, l_poz_menu;
+    int ret, Ret, l_poz_menu, a;
     int poz_menu = 0; /* pozycja kursora w menu (Ret to numer uslugi) */
     char* graf_text[2] = {L_CORE_MODE_GRAPH, L_CORE_MODE_TEXT};
     char* menu_view[L_SYS + 3];
@@ -68,6 +75,11 @@ int main(int argc, char* argv[])
     int visible_options;
     /* ---------------------------------------------------------------- */
 
+    for (a = 1; a < argc; a++)
+    {
+        if (strcmp(argv[a], "--zadania") == 0 && a + 1 < argc) zadania_plik = argv[++a];
+        else { uzycie(argv[0]); return 2; }
+    }
 
     InitConsole();
     term_fill(TERM_WHITE | TERM_BLACK_BG);
@@ -254,6 +266,7 @@ def_haslo("st", "Student");
         }
     }
     budz_wczytaj_z_pliku();
+    zadania_start(zadania_plik); /* po budzikach: te same budziki nie dubluja sie */
     mqtt_auto_start();
     term_clear(TERM_CLS_SCR);
     sek_akt = time(NULL);

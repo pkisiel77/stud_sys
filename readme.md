@@ -100,6 +100,11 @@ Ekran ma formę odświeżanego dashboardu: pokazuje podsumowanie aktywnych zada�
 kolejkę i alarmy, a niżej czytelną tabelę. Nawigacja jest zawsze opisana w
 dolnym pasku; `Esc` wraca bezpośrednio na pulpit.
 
+Zadania można też opisać w pliku JSON (`~/.stud_sys_zadania.json` albo
+`./stud_sys --zadania examples/zadania.json`): budziki i symulowane czujniki
+z parametrami i harmonogramem są wstawiane do agendy przy starcie. Format:
+[`docs/zadania_json.md`](docs/zadania_json.md).
+
 Gotowy scenariusz uruchomienia symulowanego czujnika opisano w
 [`examples/iot-monitor.md`](examples/iot-monitor.md).
 
@@ -220,6 +225,7 @@ Testy (`tests/`, uruchamiane przez `ctest`):
 - `test_budz`, `test_mqtt` — Budzik (czas alarmu, format odliczania, plik budzików) i konfiguracja MQTT; plik testu włącza testowany `.c`, więc sprawdza też funkcje `static`,
 - `test_wewy` — funkcje tekstowe silnika formularzy (podział na słowa, kontrola liczb i znaków),
 - `test_tv` — znaczniki klawiszy `~X~` i dopasowanie status line do szerokości ekranu,
+- `test_zadania` — zadania z pliku JSON: parser, ścisła walidacja z miejscem błędu, locale z przecinkiem, wstawianie do agendy,
 - `ui_smoke` — program uruchamiany w pseudoterminalu, ekran czytany przez `pyte`: menu, dodanie i usunięcie budzika, odliczanie, Stan systemu, wyjście `Esc`,
 - `ui_tn` — pytanie `<t/n>?` silnika formularzy (`potwierdz_tn()`) w pseudoterminalu: tekst, obcięcie, odtworzenie tła, odpowiedzi `t`/`n`/`Esc`.
 
@@ -278,6 +284,7 @@ sudo apt-get install libpaho-mqtt-dev
 
 - `core.c` - start systemu, pętla pulpitu
 - `desktop.c` - pulpit (ekran startowy): kafelki stanu i dialog aplikacji
+- `zadania.c` - zadania agendy z pliku JSON (parser cJSON w `third_party/cjson/`)
 - `tv.c` - wygląd w stylu Turbo Vision: pulpit, pasek menu, status line, okna, dialogi, przyciski
 - `sparkline.c` - historia pomiarów i wykres ASCII w kafelku czujnika
 - `powiadom.c` - dziennik zdarzeń systemu (powiadomienia na pulpicie)
@@ -307,3 +314,4 @@ sudo apt-get install libpaho-mqtt-dev
 - `docs/operator_cheatsheet.md` - skrócona ściąga do prezentacji
 - `docs/presentation_budzik.md` - scenariusz demo
 - `docs/architecture.md` - opis techniczny
+- `docs/zadania_json.md` - format pliku zadań JSON

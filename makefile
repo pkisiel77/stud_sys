@@ -75,7 +75,9 @@ SRCS = core.c \
        powiadom.c \
        rtlog.c \
        konta.c \
-       login.c
+       login.c \
+       zadania.c \
+       third_party/cjson/cJSON.c
 
 OBJS = $(patsubst %.c,$(OBJDIR)/%.o,$(filter %.c,$(SRCS))) \
        $(patsubst %.C,$(OBJDIR)/%.o,$(filter %.C,$(SRCS)))

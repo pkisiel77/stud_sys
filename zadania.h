@@ -1,0 +1,78 @@
+#ifndef STUD_SYS_ZADANIA_H
+#define STUD_SYS_ZADANIA_H
+/* zadania.c - zadania agendy RT opisane w pliku JSON.
+ *
+ * Plik opisuje instancje zadan istniejacych uslug (kod uslug zostaje
+ * w C): typ, nazwe, parametry typu i - dla zadan cyklicznych - blok
+ * "harmonogram" (pola struct agenda). Przyklad: examples/zadania.json,
+ * opis formatu: docs/zadania_json.md.
+ *
+ *   {"wersja": 1, "zadania": [
+ *     {"typ": "budzik", "nazwa": "Kawa", "godzina": "10:30"},
+ *     {"typ": "czujnik", "nazwa": "Temp hala", "progi": [12, 28],
+ *      "harmonogram": {"tryb": "staly", "interwal_s": 1}}]}
+ *
+ * Walidacja jest scisla: nieznany klucz, zly typ wartosci albo wartosc
+ * spoza zakresu to blad, a zadanie z bledem jest pomijane (pozostale
+ * sie wczytuja). Blad skladni odrzuca caly plik. */
+
+#define ZAD_MAX        32   /* najwiecej zadan w pliku */
+#define ZAD_NAZWA      78   /* jak struct budzik.nazwa */
+#define ZAD_NAZWA_RT   24   /* nazwa zadania cyklicznego (dziennik RT, Stan systemu) */
+#define ZAD_BLEDY_MAX  16
+#define ZAD_BLAD_DL    160
+
+enum zad_typ { ZAD_BUDZIK, ZAD_CZUJNIK };
+
+struct zad_harmonogram {
+    char tryb;          /* 'p' staly, 's' seria, 't' jednorazowe */
+    int interwal;       /* okres [s] */
+    int wywolan;        /* liczba wywolan (seria) */
+    int priorytet;
+    int opoznienie;     /* sekundy do pierwszego wywolania */
+};
+
+struct zadanie_def {
+    int typ;            /* enum zad_typ */
+    char nazwa[ZAD_NAZWA];
+    struct zad_harmonogram h;
+    union {
+        struct { int godz, min, co_ile, wyprzedz; } budzik;
+        struct {
+            char przebieg;  /* 's' 'q' 'w' 'n' jak struct sensor_sim */
+            float amplituda, czestotliwosc, offset, prog_min, prog_max;
+        } czujnik;
+    } p;
+};
+
+/* Bledy walidacji: tekst z miejscem bledu, np. "zadania[1].godzina: ...". */
+struct zad_bledy {
+    int n;              /* liczba zapisanych bledow (najwyzej ZAD_BLEDY_MAX) */
+    int wszystkie;      /* wszystkie wykryte bledy */
+    char tekst[ZAD_BLEDY_MAX][ZAD_BLAD_DL];
+};
+
+/* Parsuje tekst JSON. Zwraca liczbe poprawnych zadan zapisanych w out
+   (najwyzej max); bledy w bl. Plik bez bledow: bl->wszystkie == 0. */
+int zadania_parsuj(const char *json, struct zadanie_def *out, int max,
+                   struct zad_bledy *bl);
+
+/* Jak zadania_parsuj() dla pliku; -1 gdy pliku nie da sie przeczytac. */
+int zadania_wczytaj(const char *sciezka, struct zadanie_def *out, int max,
+                    struct zad_bledy *bl);
+
+/* Domyslny plik zadan: ~/.stud_sys_zadania.json */
+const char *zadania_sciezka_domyslna(void);
+
+/* Wstawia zadania do agendy. Budzik identyczny z juz istniejacym (nazwa
+   i godzina, np. zapisany wczesniej w ~/.stud_sys_budz.dat) jest
+   pomijany - *pominiete (moze byc NULL). Zwraca liczbe wstawionych. */
+int zadania_uruchom(const struct zadanie_def *z, int n, int *pominiete);
+
+/* Start systemu: wczytuje plik (sciezka == NULL - domyslny, brak pliku
+   to nie blad), uruchamia zadania, wynik i bledy zglasza w dzienniku
+   zdarzen (powiadom.h). Zwraca liczbe wstawionych zadan albo -1, gdy
+   podanego wprost pliku nie ma. */
+int zadania_start(const char *sciezka);
+
+#endif

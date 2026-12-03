@@ -179,7 +179,8 @@ int insert_to_agenda(struct agenda* A)
             An->data = (An + 1);
             przepisz((char*)An->data, (char*)A->data, size - ag_size);
         }
-        { const char* sn = (An->S)->name; int snlen = sn ? (int)strlen(sn)+1 : 1;
+        /* nazwa zadania: wlasna (np. z pliku zadan) albo nazwa uslugi */
+        { const char* sn = A->name ? A->name : (An->S)->name; int snlen = sn ? (int)strlen(sn)+1 : 1;
           An->name = (char*)malloc(snlen); if(An->name) memcpy(An->name, sn ? sn : "", snlen); }
         SysA[poz] = An;
         rt_log(RTLOG_DODANO, An);

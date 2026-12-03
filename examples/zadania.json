@@ -1,0 +1,31 @@
+{
+  "wersja": 1,
+  "zadania": [
+    {
+      "typ": "budzik",
+      "nazwa": "Przerwa na kawe",
+      "godzina": "10:30",
+      "co_ile_min": 5,
+      "wyprzedzenie_min": 15
+    },
+    {
+      "typ": "czujnik",
+      "nazwa": "Temp hala",
+      "przebieg": "sinus",
+      "amplituda": 10,
+      "czestotliwosc_hz": 0.1,
+      "offset": 20,
+      "progi": [12, 28],
+      "harmonogram": { "tryb": "staly", "interwal_s": 1, "priorytet": 100 }
+    },
+    {
+      "typ": "czujnik",
+      "nazwa": "Cisnienie test",
+      "przebieg": "szum",
+      "amplituda": 2,
+      "offset": 1013,
+      "progi": [1010, 1016],
+      "harmonogram": { "tryb": "seria", "interwal_s": 5, "wywolan": 120, "opoznienie_s": 10 }
+    }
+  ]
+}

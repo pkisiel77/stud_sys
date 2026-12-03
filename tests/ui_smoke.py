@@ -4,7 +4,8 @@ usage: ui_smoke.py <binary> <PL|EN>
 
 Scenariusz: pulpit -> Budzik (dodanie, wpis nazwy, zapis) -> kafelek
 budzika na pulpicie -> skrot 1 -> usuniecie -> Stan systemu -> szybkie
-akcje pulpitu (S czujnik wl/wyl z banerem, Z dziennik, N nowy budzik) -> wyjscie Esc z kodem 0. HOME i katalog roboczy to
+akcje pulpitu (S czujnik wl/wyl z banerem, Z dziennik, N nowy budzik) -> wyjscie Esc z kodem 0;
+zadania z pliku ~/.stud_sys_zadania.json (czujnik w Stanie systemu, bledy w dzienniku). HOME i katalog roboczy to
 katalog tymczasowy, wiec test nie dotyka plikow uzytkownika.
 """
 import os
@@ -26,10 +27,10 @@ KEYS = {"ENTER": b"\r", "ESC": b"\x1b", "TAB": b"\t", "BS": b"\x7f", "DOWN": b"\
 TXT = {
     "PL": {"login": "LOGOWANIE", "ikony3": "1-3 Otworz", "ikony5": "1-5 Otworz", "o_systemie": "O systemie", "info": "Zlecenia w agendzie", "mqtt": "MQTT PUBLISHER", "zle_haslo": "Bledny operator lub haslo (proba 1 z 3)", "blokada": "Za duzo nieudanych prob", "operator": "Operator: student (operator)", "menu": "PULPIT", "budzik": "Budzik", "kafel": "Najblizszy: ", "iot_on": "Wartosc:", "iot_off": "Czujnik wylaczony", "pow_on": "Czujnik IoT wlaczony", "pasek": "Esc Koniec", "dziennik": "ZDARZENIA", "rtlog": "DZIENNIK HARMONOGRAMU RT", "rt_dodano": "+ dodano", "lista": "LISTA BUDZIKOW",
            "dodaj": "+++ Dodaj nowy budzik +++", "nowy": "Wpisz do agendy",
-           "usun": "Usun budzik", "stan": "STAN SYSTEMU"},
+           "usun": "Usun budzik", "stan": "STAN SYSTEMU", "zad_ok": "Plik zadan: dodano 1"},
     "EN": {"login": "LOGIN", "ikony3": "1-3 Open", "ikony5": "1-5 Open", "o_systemie": "About", "info": "Agenda tasks", "mqtt": "MQTT PUBLISHER", "zle_haslo": "Wrong operator or password (try 1 of 3)", "blokada": "Too many failed attempts", "operator": "Operator: student (operator)", "menu": "DESKTOP", "budzik": "Alarm", "kafel": "Next: ", "iot_on": "Value:", "iot_off": "Sensor is off", "pow_on": "IoT sensor started", "pasek": "Esc Quit", "dziennik": "EVENTS", "rtlog": "RT SCHEDULER LOG", "rt_dodano": "+ added", "lista": "ALARM LIST",
            "dodaj": "+++ Add new alarm +++", "nowy": "Save to agenda",
-           "usun": "Delete alarm", "stan": "SYSTEM STATUS"},
+           "usun": "Delete alarm", "stan": "SYSTEM STATUS", "zad_ok": "Task file: 1 added"},
 }
 
 
@@ -285,6 +286,35 @@ def main():
             fail("program nie zakonczyl sie po 3 nieudanych logowaniach", prog)
         if not os.WIFEXITED(status) or os.WEXITSTATUS(status) != 0:
             fail(f"zly kod wyjscia po blokadzie: {status}", prog)
+    finally:
+        prog.kill()
+        shutil.rmtree(home, ignore_errors=True)
+
+    # zadania z ~/.stud_sys_zadania.json: czujnik w Stanie systemu, blad
+    # drugiego zadania i podsumowanie w dzienniku zdarzen (Z)
+    home = tempfile.mkdtemp(prefix="stud_sys_ui_")
+    with open(os.path.join(home, ".stud_sys_zadania.json"), "w") as f:
+        f.write('{"wersja": 1, "zadania": ['
+                '{"typ": "czujnik", "nazwa": "Temp hala"},'
+                '{"typ": "budzik", "nazwa": "Zly", "godzina": "25:00"}]}')
+    prog = Program(binary, home)
+    try:
+        prog.wait_for(t["login"])
+        prog.type("st")
+        prog.key("ENTER")
+        prog.wait_for(t["menu"])
+        prog.type("3")
+        prog.wait_for("Temp hala")
+        prog.key("ESC")
+        prog.wait_for(t["menu"])
+        prog.type("Z")
+        prog.wait_for(t["zad_ok"])
+        prog.wait_for("zadania[1].godzina")
+        prog.key("ESC")
+        prog.key("ESC")
+        status = prog.wait_exit()
+        if status is None or not os.WIFEXITED(status) or os.WEXITSTATUS(status) != 0:
+            fail(f"zadania: zly kod wyjscia: {status}", prog)
     finally:
         prog.kill()
         shutil.rmtree(home, ignore_errors=True)

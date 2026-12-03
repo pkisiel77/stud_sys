@@ -1,0 +1,101 @@
+# Zadania z pliku JSON
+
+Plik JSON opisuje zadania, które system wstawia do agendy RT przy starcie.
+Kod usług zostaje w C (`budz.c`, `sensor_sim.c`), a plik mówi tylko, **które
+zadania uruchomić i z jakimi parametrami**.
+
+## Gdzie jest plik
+
+- domyślnie `~/.stud_sys_zadania.json` (brak pliku nie jest błędem),
+- albo wskazany przy starcie: `./stud_sys --zadania examples/zadania.json`.
+
+Wynik trafia do dziennika zdarzeń (`Z` na pulpicie), np.
+`Plik zadan: dodano 3, juz byly 0, bledy 0`. Każdy błąd jest osobnym
+wpisem z miejscem w pliku, np. `JSON: zadania[1].godzina: oczekiwano godziny HH:MM`.
+
+## Przykład
+
+Pełny przykład: [`examples/zadania.json`](../examples/zadania.json).
+
+```json
+{
+  "wersja": 1,
+  "zadania": [
+    { "typ": "budzik", "nazwa": "Przerwa na kawe", "godzina": "10:30",
+      "co_ile_min": 5, "wyprzedzenie_min": 15 },
+    { "typ": "czujnik", "nazwa": "Temp hala", "progi": [12, 28],
+      "harmonogram": { "tryb": "staly", "interwal_s": 1 } }
+  ]
+}
+```
+
+## Format
+
+Korzeń: obiekt z polami `wersja` (zawsze `1`) i `zadania` (tablica, najwyżej
+32 zadania). Każde zadanie ma pole `typ` i `nazwa`.
+
+### `budzik`
+
+| Pole | Wymagane | Wartość | Domyślnie |
+|---|---|---|---|
+| `nazwa` | tak | tekst 1-77 znaków | |
+| `godzina` | tak | `"HH:MM"` (np. `"07:05"`) | |
+| `co_ile_min` | nie | 1-1440 - odstęp monitów | 2 |
+| `wyprzedzenie_min` | nie | 1-1440 - od ilu minut przed godziną | 15 |
+
+Czas wywołań budzika liczy sam moduł (jak w formularzu), więc budzik nie ma
+bloku `harmonogram`. Budzik o tej samej nazwie i godzinie, który już jest
+w agendzie (np. zapisany w `~/.stud_sys_budz.dat`), nie jest dodawany drugi
+raz. Usunięty w aplikacji budzik z pliku JSON wróci przy następnym starcie -
+trzeba go usunąć także z pliku.
+
+### `czujnik`
+
+Symulowany czujnik IoT (jak `Demo IoT`).
+
+| Pole | Wymagane | Wartość | Domyślnie |
+|---|---|---|---|
+| `nazwa` | tak | tekst 1-23 znaki (widać ją w Stanie systemu i dzienniku RT) | |
+| `przebieg` | nie | `sinus`, `prostokat`, `pila`, `szum` | `sinus` |
+| `amplituda` | nie | 0-1000000 | 10 |
+| `czestotliwosc_hz` | nie | 0.001-100 | 0.1 |
+| `offset` | nie | liczba | 20 |
+| `progi` | nie | `[min, max]`, min < max - poza nimi alarm | `[12, 28]` |
+| `harmonogram` | nie | patrz niżej | stały, co 1 s |
+
+### `harmonogram`
+
+Pola rekordu agendy (`struct agenda`).
+
+| Pole | Wartość | Domyślnie |
+|---|---|---|
+| `tryb` | `staly` (bez końca), `seria` (`wywolan` razy), `jednorazowe` | `staly` |
+| `interwal_s` | 1-86400 - okres wywołań | 1 |
+| `wywolan` | 1-1000000 - **tylko i obowiązkowo** dla `seria` | |
+| `priorytet` | 1-255 | 100 |
+| `opoznienie_s` | 0-86400 - do pierwszego wywołania | 0 |
+
+## Walidacja
+
+Walidacja jest ścisła, żeby literówka nie przeszła po cichu:
+
+- nieznany klucz (np. `co_ile` zamiast `co_ile_min`) to błąd,
+- liczba całkowita musi być całkowita (`1.5` w `interwal_s` to błąd),
+- wartości spoza zakresu, zły typ i brak wymaganego pola to błędy.
+
+Zadanie z błędem jest pomijane, pozostałe się wczytują. Błąd składni JSON
+odrzuca cały plik - komunikat podaje linię i kolumnę. Liczby zapisuje się
+z kropką (`0.25`) niezależnie od ustawień regionalnych systemu.
+
+## Implementacja
+
+- `zadania.c` / `zadania.h` - parser (`zadania_parsuj()`, `zadania_wczytaj()`),
+  wstawianie do agendy (`zadania_uruchom()`) i start systemu (`zadania_start()`),
+- parser JSON: [cJSON](https://github.com/DaveGamble/cJSON) 1.7.18 w
+  `third_party/cjson/` (licencja MIT, pliki bez zmian),
+- testy: `tests/test_zadania.c` (parser, błędy, locale z przecinkiem,
+  wstawianie do agendy) i scenariusz w `tests/ui_smoke.py`.
+
+Nowy typ zadania: funkcja `parsuj_xxx()` (dozwolone klucze + pola) i
+`uruchom_xxx()` (rekord przez `service_default()` + `insert_to_agenda()`)
+w `zadania.c`, wpis w tablicy typów w `zadania_parsuj()`.

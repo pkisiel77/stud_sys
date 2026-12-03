@@ -16,6 +16,7 @@ To jest strona startowa dokumentacji projektu.
 
 - `docs/quick_start.md` - najszybsza ścieżka uruchomienia i demo
 - `docs/user_guide.md` - pełna instrukcja użytkownika
+- `docs/zadania_json.md` - zadania z pliku JSON (format, walidacja)
 
 ### Prezentacja
 
