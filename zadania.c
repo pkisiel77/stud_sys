@@ -293,6 +293,7 @@ int zadania_parsuj(const char *json, struct zadanie_def *out, int max, struct za
         snprintf(gdzie, sizeof(gdzie), "zadania[%d]", i++);
         if (n >= max) { blad(bl, L_ZAD_ERR_TOO_MANY, gdzie, max); break; }
         memset(&z, 0, sizeof(z));
+        z.nr = i - 1;
         if (!cJSON_IsObject(o)) { blad(bl, L_ZAD_ERR_NOT_OBJ, gdzie); continue; }
         if (cJSON_GetObjectItemCaseSensitive(o, "typ") == NULL) {
             char m[96];
@@ -336,6 +337,35 @@ int zadania_wczytaj(const char *sciezka, struct zadanie_def *out, int max,
     n = zadania_parsuj(buf, out, max, bl);
     free(buf);
     return n;
+}
+
+int zadania_sprawdz(const char *sciezka)
+{
+    static struct zadanie_def z[ZAD_MAX];
+    struct zad_bledy bl;
+    int n = zadania_wczytaj(sciezka, z, ZAD_MAX, &bl), i;
+
+    if (n < 0) {
+        printf(L_ZAD_CHK_NO_FILE, sciezka);
+        return 2;
+    }
+    for (i = 0; i < n; i++) {
+        if (z[i].typ == ZAD_BUDZIK)
+            printf(L_ZAD_CHK_BUDZIK, z[i].nr, z[i].nazwa, z[i].p.budzik.godz, z[i].p.budzik.min,
+                   z[i].p.budzik.co_ile, z[i].p.budzik.wyprzedz);
+        else
+            printf(L_ZAD_CHK_CZUJNIK, z[i].nr, z[i].nazwa,
+                   z[i].h.tryb == 'p' ? "staly" : z[i].h.tryb == 's' ? "seria" : "jednorazowe",
+                   z[i].h.interwal, z[i].h.priorytet);
+    }
+    for (i = 0; i < bl.n; i++) printf(L_ZAD_CHK_ERR, sciezka, bl.tekst[i]);
+    if (bl.wszystkie > bl.n) printf(L_ZAD_CHK_MORE, bl.wszystkie - bl.n);
+    if (bl.wszystkie == 0) {
+        printf(L_ZAD_CHK_OK, sciezka, n);
+        return 0;
+    }
+    printf(L_ZAD_CHK_SUMMARY, sciezka, bl.wszystkie, n);
+    return 1;
 }
 
 const char *zadania_sciezka_domyslna(void)

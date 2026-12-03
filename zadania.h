@@ -34,6 +34,7 @@ struct zad_harmonogram {
 
 struct zadanie_def {
     int typ;            /* enum zad_typ */
+    int nr;             /* pozycja w tablicy "zadania" (od 0) */
     char nazwa[ZAD_NAZWA];
     struct zad_harmonogram h;
     union {
@@ -60,6 +61,11 @@ int zadania_parsuj(const char *json, struct zadanie_def *out, int max,
 /* Jak zadania_parsuj() dla pliku; -1 gdy pliku nie da sie przeczytac. */
 int zadania_wczytaj(const char *sciezka, struct zadanie_def *out, int max,
                     struct zad_bledy *bl);
+
+/* Sprawdzenie pliku bez uruchamiania systemu (stud_sys --sprawdz PLIK):
+   raport na stdout - zadania albo bledy z miejscem w pliku. Zwraca kod
+   wyjscia: 0 - plik poprawny, 1 - bledy, 2 - nie mozna przeczytac pliku. */
+int zadania_sprawdz(const char *sciezka);
 
 /* Domyslny plik zadan: ~/.stud_sys_zadania.json */
 const char *zadania_sciezka_domyslna(void);

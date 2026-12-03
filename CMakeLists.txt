@@ -204,6 +204,17 @@ if(BUILD_TESTING)
     target_link_libraries(test_zadania PRIVATE studsys_build_options)
     add_test(NAME test_zadania COMMAND test_zadania)
 
+    # stud_sys --sprawdz: poprawny przyklad (kod 0) i plik z bledami (kod 1 + miejsce bledu)
+    add_test(NAME zadania_sprawdz_ok
+        COMMAND stud_sys --sprawdz "${CMAKE_CURRENT_SOURCE_DIR}/examples/zadania.json")
+    add_test(NAME zadania_sprawdz_zle_kod
+        COMMAND stud_sys --sprawdz "${CMAKE_CURRENT_SOURCE_DIR}/tests/data/zadania_zle.json")
+    set_tests_properties(zadania_sprawdz_zle_kod PROPERTIES WILL_FAIL TRUE)
+    add_test(NAME zadania_sprawdz_zle_tekst
+        COMMAND stud_sys --sprawdz "${CMAKE_CURRENT_SOURCE_DIR}/tests/data/zadania_zle.json")
+    set_tests_properties(zadania_sprawdz_zle_tekst PROPERTIES
+        PASS_REGULAR_EXPRESSION "zadania\\[0\\]\\.godzina.*zadania\\[1\\]\\.interwal")
+
     # Smoke test UI: program w pseudoterminalu, ekran przez pyte (Python).
     # STUDSYS_UI_TESTS=AUTO - gdy jest Python z pyte; ON - wymagany (CI).
     set(STUDSYS_UI_TESTS "AUTO" CACHE STRING "UI smoke test (pty + pyte): AUTO, ON or OFF")

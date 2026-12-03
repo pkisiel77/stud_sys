@@ -56,6 +56,7 @@ static void test_poprawny_plik(void)
     CHECK(z[3].p.czujnik.prog_min == 12.0f && z[3].p.czujnik.prog_max == 28.0f);
     CHECK(z[3].h.tryb == 'p' && z[3].h.interwal == 1 && z[3].h.wywolan == -1);
     CHECK(z[3].h.priorytet == 100);
+    CHECK(z[0].nr == 0 && z[3].nr == 3);
 }
 
 static void test_blad_skladni(void)
@@ -100,6 +101,7 @@ static void test_bledne_zadania(void)
     CHECK(zadania_parsuj(json, z, ZAD_MAX, &bl) == 1);
     CHECK(bl.wszystkie == 12);
     CHECK_STR(z[0].nazwa, "Dobry");
+    CHECK(z[0].nr == 12);                                  /* pozycja w pliku */
     CHECK(jest_blad("zadania[0].godzina"));
     CHECK(jest_blad("zadania[1].co_ile"));
     CHECK(jest_blad("zadania[2].progi"));

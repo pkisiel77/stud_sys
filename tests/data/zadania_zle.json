@@ -1,0 +1,8 @@
+{
+  "wersja": 1,
+  "zadania": [
+    { "typ": "budzik", "nazwa": "Zla godzina", "godzina": "24:61" },
+    { "typ": "czujnik", "nazwa": "Literowka", "interwal": 5 },
+    { "typ": "czujnik", "nazwa": "Dobry" }
+  ]
+}
