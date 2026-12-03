@@ -13,6 +13,23 @@ Wynik trafia do dziennika zdarzeń (`Z` na pulpicie), np.
 `Plik zadan: dodano 3, juz byly 0, bledy 0`. Każdy błąd jest osobnym
 wpisem z miejscem w pliku, np. `JSON: zadania[1].godzina: oczekiwano godziny HH:MM`.
 
+## Sprawdzenie pliku bez uruchamiania
+
+```bash
+./stud_sys --sprawdz examples/zadania.json
+```
+
+Program nie otwiera terminala: wypisuje poprawne zadania i błędy z miejscem
+w pliku, po czym kończy pracę. Kod wyjścia: `0` - plik poprawny, `1` - są
+błędy, `2` - nie można przeczytać pliku (nadaje się do skryptów i CI).
+
+```text
+  zadania[2]  czujnik  Dobry                    staly, co 1 s, priorytet 100
+tests/data/zadania_zle.json: zadania[0].godzina: oczekiwano godziny HH:MM
+tests/data/zadania_zle.json: zadania[1].interwal: nieznany klucz
+tests/data/zadania_zle.json: bledy: 2, poprawne zadania: 1
+```
+
 ## Przykład
 
 Pełny przykład: [`examples/zadania.json`](../examples/zadania.json).
@@ -94,7 +111,9 @@ z kropką (`0.25`) niezależnie od ustawień regionalnych systemu.
 - parser JSON: [cJSON](https://github.com/DaveGamble/cJSON) 1.7.18 w
   `third_party/cjson/` (licencja MIT, pliki bez zmian),
 - testy: `tests/test_zadania.c` (parser, błędy, locale z przecinkiem,
-  wstawianie do agendy) i scenariusz w `tests/ui_smoke.py`.
+  wstawianie do agendy), scenariusz w `tests/ui_smoke.py` oraz testy ctest
+  `zadania_sprawdz_*` (`--sprawdz` na `examples/zadania.json` i
+  `tests/data/zadania_zle.json`).
 
 Nowy typ zadania: funkcja `parsuj_xxx()` (dozwolone klucze + pola) i
 `uruchom_xxx()` (rekord przez `service_default()` + `insert_to_agenda()`)

@@ -102,7 +102,9 @@ dolnym pasku; `Esc` wraca bezpośrednio na pulpit.
 
 Zadania można też opisać w pliku JSON (`~/.stud_sys_zadania.json` albo
 `./stud_sys --zadania examples/zadania.json`): budziki i symulowane czujniki
-z parametrami i harmonogramem są wstawiane do agendy przy starcie. Format:
+z parametrami i harmonogramem są wstawiane do agendy przy starcie.
+`./stud_sys --sprawdz plik.json` sprawdza plik bez uruchamiania systemu
+(kod wyjścia 0/1). Format:
 [`docs/zadania_json.md`](docs/zadania_json.md).
 
 Gotowy scenariusz uruchomienia symulowanego czujnika opisano w
@@ -226,6 +228,7 @@ Testy (`tests/`, uruchamiane przez `ctest`):
 - `test_wewy` — funkcje tekstowe silnika formularzy (podział na słowa, kontrola liczb i znaków),
 - `test_tv` — znaczniki klawiszy `~X~` i dopasowanie status line do szerokości ekranu,
 - `test_zadania` — zadania z pliku JSON: parser, ścisła walidacja z miejscem błędu, locale z przecinkiem, wstawianie do agendy,
+- `zadania_sprawdz_*` — `stud_sys --sprawdz` na poprawnym przykładzie i na pliku z błędami (kod wyjścia, miejsca błędów),
 - `ui_smoke` — program uruchamiany w pseudoterminalu, ekran czytany przez `pyte`: menu, dodanie i usunięcie budzika, odliczanie, Stan systemu, wyjście `Esc`,
 - `ui_tn` — pytanie `<t/n>?` silnika formularzy (`potwierdz_tn()`) w pseudoterminalu: tekst, obcięcie, odtworzenie tła, odpowiedzi `t`/`n`/`Esc`.
 

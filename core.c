@@ -62,7 +62,7 @@ static const char* zadania_plik = NULL; /* --zadania PLIK (NULL - domyslny) */
 
 static void uzycie(const char* prog)
 {
-    fprintf(stderr, L_CORE_USAGE, prog);
+    fprintf(stderr, L_CORE_USAGE, prog, prog);
 }
 
 int main(int argc, char* argv[])
@@ -78,6 +78,8 @@ int main(int argc, char* argv[])
     for (a = 1; a < argc; a++)
     {
         if (strcmp(argv[a], "--zadania") == 0 && a + 1 < argc) zadania_plik = argv[++a];
+        else if (strcmp(argv[a], "--sprawdz") == 0 && a + 1 < argc && argc == 3)
+            return zadania_sprawdz(argv[++a]); /* bez terminala: raport na stdout */
         else { uzycie(argv[0]); return 2; }
     }
 
