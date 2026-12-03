@@ -180,6 +180,14 @@ Najlepiej wejść tu po dodaniu budzika: rekord `Budzik` pokazuje, że wpis traf
 `Demo IoT: czujnik symulowany` dodaje do agendy zadanie `Czujnik Sim` (symulowany pomiar co sekundę)
 i od razu otwiera `Stan systemu`, gdzie w kolumnie `WARTOSC` widać zmieniający się pomiar.
 
+## 6a. Zadania z pliku JSON
+
+Budziki i symulowane czujniki można przygotować wcześniej w pliku
+`~/.stud_sys_zadania.json` (albo uruchomić `./stud_sys --zadania plik.json`).
+System wstawia je do agendy przy starcie, a wynik (ile dodano, błędy z
+miejscem w pliku) pokazuje w dzienniku zdarzeń - klawisz `Z` na pulpicie.
+Gotowy plik: `examples/zadania.json`, opis pól: `docs/zadania_json.md`.
+
 ## 7. Przykładowy scenariusz prezentacji
 
 Najprostszy pokaz (ok. 3 min):

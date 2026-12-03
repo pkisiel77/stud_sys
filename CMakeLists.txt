@@ -111,6 +111,8 @@ set(STUDSYS_COMMON_SOURCES
     rtlog.c
     konta.c
     login.c
+    zadania.c
+    third_party/cjson/cJSON.c
 )
 
 add_library(studsys_common OBJECT ${STUDSYS_COMMON_SOURCES})
@@ -192,6 +194,15 @@ if(BUILD_TESTING)
     target_include_directories(test_tv PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests")
     target_link_libraries(test_tv PRIVATE studsys_build_options)
     add_test(NAME test_tv COMMAND test_tv)
+
+    add_executable(test_zadania
+        tests/test_zadania.c
+        $<TARGET_OBJECTS:studsys_common>
+        $<TARGET_OBJECTS:studsys_test_core>
+    )
+    target_include_directories(test_zadania PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+    target_link_libraries(test_zadania PRIVATE studsys_build_options)
+    add_test(NAME test_zadania COMMAND test_zadania)
 
     # Smoke test UI: program w pseudoterminalu, ekran przez pyte (Python).
     # STUDSYS_UI_TESTS=AUTO - gdy jest Python z pyte; ON - wymagany (CI).
