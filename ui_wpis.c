@@ -69,11 +69,11 @@ static int ui_wpis(char *buf, int rozmiar, int cyfry, ui_odswiez_fn odswiez,
     setcursor(cursor);
     for (;;) {
         if (odswiez != NULL) odswiez(0); /* okno modulu zostaje na ekranie */
-        term_printf(MY_MAX, 0, TV_MENU, "%*s", MX_MAX, "");
+        term_printf(MY_MAX, 0, TV_FLABEL, "%*s", MX_MAX, "");
         if (cyfry)
-            term_printf(MY_MAX, X_L0, TV_MENU, L_BUDZ_PROMPT_INT, prompt, min_val, max_val, buf);
+            term_printf(MY_MAX, X_L0, TV_FLABEL, L_BUDZ_PROMPT_INT, prompt, min_val, max_val, buf);
         else
-            term_printf(MY_MAX, X_L0, TV_MENU, L_BUDZ_PROMPT_TXT, prompt, buf);
+            term_printf(MY_MAX, X_L0, TV_FLABEL, L_BUDZ_PROMPT_TXT, prompt, buf);
         ch = GET_char();   /* GET_char wola check_services(): scheduler dziala w trakcie wpisu */
         if (ch < 0) continue;                  /* timeout - nic nie wcisnieto */
         if (ch == 0) { GET_char(); continue; } /* klawisz specjalny (strzalka, F1..): pomijamy */
@@ -119,7 +119,10 @@ void ui_czytaj_text(char *buf, int max_len, const char *prompt, ui_odswiez_fn od
 void ui_zapamietaj_tlo(struct ui_tlo *t, int y, int n)
 {
     int i, kom = term_save_image(0, 0, "a", 0);
-    t->y = y; t->x = X_L0; t->dl = MXR_MAX - X_L0 + 1;
+    /* z cieniem okna (tv_okno): wiersz pod oknem i kolumny do prawej
+       krawedzi ekranu */
+    n++;
+    t->y = y; t->x = X_L0; t->dl = MX_MAX - X_L0;
     if (y + n - 1 > MYR_MAX) n = MYR_MAX - y + 1;
     t->n = n > 0 ? n : 0;
     t->buf = (char *)malloc((size_t)t->n * t->dl * kom + 1);

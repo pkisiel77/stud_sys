@@ -30,7 +30,7 @@ static void log_field(int y, int x, const char *label, const char *val, int ukry
     int i, n = (int)strlen(val);
     for (i = 0; i < n && i < LOG_FIELD_W - 3; i++) buf[i] = ukryj ? '*' : val[i];
     buf[i] = '\0';
-    term_printf(y, x, akt ? TV_DLG_FRAME : TV_DLG, "%-11s", label);
+    term_printf(y, x, akt ? TV_DLG_KEY : TV_DLG, "%-11s", label);
     tv_pole(y, x + 11, LOG_FIELD_W, buf, akt);
 }
 
@@ -41,7 +41,7 @@ static void log_geometria(int *y0, int *x, int *w)
     if (*w > MX_MAX - 3) *w = MX_MAX - 3;
     *x = (MX_MAX - *w) / 2;
     *y0 = (MY_MAX + 1 - LOG_H) / 2;
-    if (*y0 < 2) *y0 = 2;
+    if (*y0 < TV_Y0 + 1) *y0 = TV_Y0 + 1;
 }
 
 static void log_status(void)
@@ -62,8 +62,10 @@ static void log_draw(const struct login_stan *s, time_t now)
     snprintf(right, sizeof(right), "%s %02d.%02d.%04d  %02d:%02d:%02d ",
              dni[t->tm_wday], t->tm_mday, t->tm_mon + 1, t->tm_year + 1900,
              t->tm_hour, t->tm_min, t->tm_sec);
+    const char *menu[] = {L_LOGIN_MENU};
     tv_pasek_menu(L_LOGIN_BAR, right);
-    tv_pulpit(1, MY_MAX - 1);
+    tv_menu(menu, 1, 0);
+    tv_pulpit(TV_Y0, MY_MAX - 1);
     tv_dialog(y0, x, y0 + LOG_H - 1, x + w - 1, L_LOGIN_TITLE);
     tv_srodek(y0 + 2, x + 2, inner, TV_DLG, L_LOGIN_WELCOME);
     log_field(y0 + 4, x + 4, L_LOGIN_USER, s->login, 0, s->pole == 0);
@@ -74,8 +76,8 @@ static void log_draw(const struct login_stan *s, time_t now)
     }
     tv_srodek(y0 + 9, x + 2, inner, TV_DLG, L_LOGIN_DEMO);
     bx = x + (w - 2 * LOG_BTN_W - 3) / 2;
-    tv_przycisk(y0 + 11, bx, LOG_BTN_W, L_LOGIN_BTN_OK, 0, 1);
-    tv_przycisk(y0 + 11, bx + LOG_BTN_W + 3, LOG_BTN_W, L_LOGIN_BTN_CANCEL, 0, 0);
+    tv_przycisk(y0 + 11, bx, LOG_BTN_W, L_LOGIN_BTN_OK, 0, 1, TV_DLG);
+    tv_przycisk(y0 + 11, bx + LOG_BTN_W + 3, LOG_BTN_W, L_LOGIN_BTN_CANCEL, 0, 0, TV_DLG);
     log_status();
 }
 

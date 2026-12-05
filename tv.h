@@ -11,38 +11,51 @@
 #include "blank/moje.h"
 
 /* ---- paleta ---- */
-#define TV_DESK        (TERM_BLUE | TERM_WHITE_BG)
-#define TV_MENU        (TERM_BLACK | TERM_WHITE_BG)
+#define TV_DESK        (TERM_WHITE | TERM_BLUE_BG)
+#define TV_BAR         (TERM_BLACK | TERM_CYAN_BG)      /* wiersz 0: pasek informacyjny */
+#define TV_BAR_ALARM   (TERM_WHITE | MTERM_HILIGHT | TERM_RED_BG)
+#define TV_MENU        (TERM_BLACK | TERM_WHITE_BG)     /* wiersz 1: szary pasek menu */
 #define TV_MENU_KEY    (TERM_RED | TERM_WHITE_BG)
-#define TV_MENU_SEL    (TERM_BLACK | TERM_GREEN_BG)
-#define TV_MENU_SEL_KEY (TERM_RED | TERM_GREEN_BG)
+#define TV_MENU_SEL    (TERM_YELLOW | MTERM_HILIGHT | TERM_BLACK_BG)
+
+#define TV_FBAR        (TERM_WHITE | TERM_BLACK_BG)     /* ostatni wiersz: klawisze */
+#define TV_FKEY        (TERM_WHITE | MTERM_HILIGHT | TERM_BLACK_BG)
+#define TV_FLABEL      (TERM_BLACK | TERM_CYAN_BG)
 
 #define TV_WIN_FRAME   (TERM_WHITE | MTERM_HILIGHT | TERM_BLUE_BG)
 #define TV_WIN_PASSIVE (TERM_WHITE | TERM_BLUE_BG)
+#define TV_WIN_TITLE   (TERM_YELLOW | MTERM_HILIGHT | TERM_BLUE_BG)
 #define TV_WIN_TEXT    (TERM_YELLOW | MTERM_HILIGHT | TERM_BLUE_BG)
-#define TV_WIN_PLAIN   (TERM_WHITE | TERM_BLUE_BG)
-#define TV_WIN_ICON    (TERM_GREEN | MTERM_HILIGHT | TERM_BLUE_BG)
+#define TV_WIN_PLAIN   (TERM_WHITE | MTERM_HILIGHT | TERM_BLUE_BG)
+#define TV_WIN_DIM     (TERM_WHITE | TERM_BLUE_BG)
 #define TV_WIN_SEL     (TERM_BLACK | TERM_CYAN_BG)
 #define TV_WIN_CHART   (TERM_CYAN | MTERM_HILIGHT | TERM_BLUE_BG)
 #define TV_WIN_ALARM   (TERM_WHITE | MTERM_HILIGHT | TERM_RED_BG)
 
-#define TV_DLG         (TERM_BLACK | TERM_WHITE_BG)
-#define TV_DLG_FRAME   (TERM_WHITE | MTERM_HILIGHT | TERM_WHITE_BG)
-#define TV_DLG_ICON    (TERM_GREEN | TERM_WHITE_BG)
-#define TV_DLG_KEY     (TERM_YELLOW | MTERM_HILIGHT | TERM_WHITE_BG)
-#define TV_DLG_ERR     (TERM_RED | TERM_WHITE_BG)
+/* dialogi i formularze: niebieskie jak okna */
+#define TV_DLG         (TERM_WHITE | TERM_BLUE_BG)
+#define TV_DLG_FRAME   (TERM_WHITE | MTERM_HILIGHT | TERM_BLUE_BG)
+#define TV_DLG_KEY     (TERM_YELLOW | MTERM_HILIGHT | TERM_BLUE_BG)
+#define TV_DLG_ERR     (TERM_WHITE | MTERM_HILIGHT | TERM_RED_BG)
 
-#define TV_INPUT       (TERM_WHITE | MTERM_HILIGHT | TERM_BLUE_BG)
-#define TV_INPUT_SEL   (TERM_BLACK | TERM_CYAN_BG)
+/* panel wyrozniony: czerwony z zolta ramka */
+#define TV_ACC         (TERM_WHITE | MTERM_HILIGHT | TERM_RED_BG)
+#define TV_ACC_FRAME   (TERM_YELLOW | MTERM_HILIGHT | TERM_RED_BG)
 
-#define TV_BTN         (TERM_BLACK | TERM_GREEN_BG)
-#define TV_BTN_DEF     (TERM_CYAN | MTERM_HILIGHT | TERM_GREEN_BG)
-#define TV_BTN_SEL     (TERM_WHITE | MTERM_HILIGHT | TERM_GREEN_BG)
-#define TV_BTN_KEY     (TERM_YELLOW | MTERM_HILIGHT | TERM_GREEN_BG)
-#define TV_BTN_SHADOW  (TERM_BLACK | TERM_WHITE_BG)
+#define TV_INPUT       (TERM_BLACK | TERM_CYAN_BG)
+
+#define TV_BTN         (TERM_BLACK | TERM_WHITE_BG)
+#define TV_BTN_DEF     (TERM_BLUE | TERM_WHITE_BG)
+#define TV_BTN_KEY     (TERM_RED | TERM_WHITE_BG)
+#define TV_BTN_SEL     (TERM_WHITE | MTERM_HILIGHT | TERM_BLACK_BG)
+#define TV_BTN_SEL_KEY (TERM_YELLOW | MTERM_HILIGHT | TERM_BLACK_BG)
 
 #define TV_ALARM       (TERM_WHITE | MTERM_HILIGHT | TERM_RED_BG)
 #define TV_NOTE        (TERM_BLACK | TERM_YELLOW_BG)
+
+/* Pierwszy wiersz pod paskami (pulpit, Stan systemu, logowanie maja
+   pasek informacyjny i pasek menu). */
+#define TV_Y0          2
 
 /* Widoczna dlugosc tekstu ze znacznikami "~X~" (tyldy sie nie licza). */
 int tv_dl(const char *s);
@@ -51,19 +64,23 @@ int tv_dl(const char *s);
    Najwyzej max kolumn (max <= 0: bez limitu). Zwraca liczbe kolumn. */
 int tv_tekst(int y, int x, const char *s, unsigned int at, unsigned int at_klawisz, int max);
 
-/* Ile pierwszych pozycji status line zmiesci sie w szerokosci w
+/* Ile pierwszych pozycji paska klawiszy zmiesci sie w szerokosci w
    (kazda pozycja zajmuje tv_dl() + 2 kolumny odstepu). */
 int tv_status_ile(const char *const pozycje[], int n, int w);
 
 /* Wzor pulpitu w wierszach y0..y1 (cala szerokosc ekranu). */
 void tv_pulpit(int y0, int y1);
 
-/* Szary pasek menu w wierszu 0: znak menu, tekst lewy (ze znacznikami),
+/* Cyjanowy pasek informacyjny w wierszu 0: tekst lewy (ze znacznikami),
    tekst prawy (np. zegar) dosuniety do prawej. prawy moze byc NULL. */
 void tv_pasek_menu(const char *lewy, const char *prawy);
 
-/* Status line w wierszu MY_MAX: pozycje (np. "~Esc~ Koniec"), te ktore
-   sie nie mieszcza, sa pomijane. */
+/* Szary pasek menu w wierszu 1: pozycje ze znacznikami klawiszy
+   (np. "~Z~darzenia"); pozycja aktywna (indeks, -1: zadna) czarna. */
+void tv_menu(const char *const pozycje[], int n, int aktywna);
+
+/* Pasek klawiszy w wierszu MY_MAX: pozycje "~Klawisz~ Opis" - klawisz
+   bialy na czarnym, opis na cyjanowym; niemieszczace sie sa pomijane. */
 void tv_status(const char *const pozycje[], int n);
 
 /* Status line okien aplikacji (Esc, Enter, strzalki). */
@@ -73,18 +90,22 @@ void tv_status_aplikacji(void);
    aplikacji. Zegar w pasku rysuje zadanie sprawdz() od kolumny X_time. */
 void tv_tlo(const char *tytul);
 
-/* Niebieskie okno: wnetrze w kolorze wnetrze, ramka, tytul na srodku,
-   cien. aktywne != 0: podwojna jasna ramka i [■]; nr > 0: numer okna. */
+/* Niebieskie okno: wnetrze w kolorze wnetrze, podwojna ramka (aktywne
+   != 0: jasna), tytul "[ TYTUL ]" z lewej, cien; nr > 0: numer okna. */
 void tv_okno(int yp, int xp, int ym, int xm, const char *tytul, int nr,
              int aktywne, unsigned int wnetrze);
 
-/* Szary dialog: wnetrze, podwojna ramka, [■], tytul, cien. */
+/* Dialog: jak aktywne okno, wnetrze TV_DLG. */
 void tv_dialog(int yp, int xp, int ym, int xm, const char *tytul);
 
-/* Zielony przycisk o szerokosci w (bez cienia) na szarym tle dialogu;
-   etykieta ze znacznikami wysrodkowana. Cien zajmuje kolumne x+w
-   i wiersz y+1. */
-void tv_przycisk(int y, int x, int w, const char *etykieta, int fokus, int domyslny);
+/* Panel wyrozniony: czerwone wnetrze TV_ACC, zolta podwojna ramka. */
+void tv_panel(int yp, int xp, int ym, int xm, const char *tytul);
+
+/* Szary przycisk o szerokosci w (bez cienia) na tle tlo (kolor
+   wnetrza okna); etykieta ze znacznikami wysrodkowana. Czarny cien
+   zajmuje kolumne x+w i wiersz y+1. */
+void tv_przycisk(int y, int x, int w, const char *etykieta, int fokus, int domyslny,
+                 unsigned int tlo);
 
 /* Pole wpisu w dialogu (szerokosc w). */
 void tv_pole(int y, int x, int w, const char *tekst, int aktywne);

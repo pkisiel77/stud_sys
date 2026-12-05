@@ -277,7 +277,7 @@ To były źródła migania i problemów z interfejsem w ostatnich iteracjach.
 - `budz.c` - główny moduł demonstracyjny
 - `ui_wpis.c` - okna menu i pole wpisu dla modułów usług (formularze Budzika i MQTT zostają na ekranie podczas wpisu)
 - `zadania.c` - zadania agendy z pliku JSON (`--zadania PLIK` albo `~/.stud_sys_zadania.json`, wczytywane w `open_sys()` po budzikach); parser cJSON w `third_party/cjson/`; format w `docs/zadania_json.md`
-- `tv.c` - wygląd w stylu Turbo Vision (paleta `TV_*`, pulpit, pasek menu, status line ze znacznikami `~X~`, okna, dialogi, przyciski, pola wpisu); znaki semigraficzne i cień okna daje warstwa terminala (`term_znak()`, `term_cien()`, `ramka_graficzna()` - podwójna, `ramka_pojedyncza()`)
+- `tv.c` - wygląd w stylu Turbo Vision (paleta `TV_*`, pulpit, pasek informacyjny, pasek menu i pasek klawiszy ze znacznikami `~X~`, okna z tytułem `[ TYTUŁ ]`, dialogi, czerwony panel, przyciski, pola wpisu); znaki semigraficzne i cień okna daje warstwa terminala (`term_znak()`, `term_cien()`, `ramka_graficzna()` - podwójna, `ramka_pojedyncza()`)
 - `sys_rap.c` - raport diagnostyczny
 - `loc.h` - tablica stringów TUI dla PL/EN, wybór przez `make TUI_LANG=...`
 

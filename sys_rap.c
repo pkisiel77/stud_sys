@@ -7,8 +7,8 @@
 #include "tv.h"
 int sys_status_dashboard_active = 0;
 
-/* wiersze tabeli: pod naglowkiem (y = 5) do MY_MAX - 4 */
-#define STATUS_PAGE_SIZE() (MY_MAX - 8 < 1 ? 1 : MY_MAX - 8)
+/* wiersze tabeli: pod naglowkiem (y = 6) do MY_MAX - 4 */
+#define STATUS_PAGE_SIZE() (MY_MAX - 9 < 1 ? 1 : MY_MAX - 9)
 
 static int agenda_is_queued(const struct agenda *A)
 {
@@ -109,6 +109,7 @@ static void render_status_dashboard(int selected)
     const unsigned int heading = TV_WIN_TEXT;
     const unsigned int selected_attr = TV_WIN_SEL;
     const unsigned int alarm_attr = TV_WIN_ALARM;
+    const char *menu[] = {L_DESK_MENU_DESK, L_STATUS_MENU};
     const char *items[] = {L_STATUS_ST_ESC, L_STATUS_ST_SEL, L_STATUS_ST_PAGE, L_STATUS_ST_REFRESH};
     char calls[24], line[160], zegar[16];
     int count, page_size, page_start, page_end, i, y, w = MX_MAX - 2;
@@ -124,17 +125,18 @@ static void render_status_dashboard(int selected)
 
     strftime(zegar, sizeof(zegar), "%H:%M:%S ", localtime(&now));
     tv_pasek_menu(L_DESK_TITLE, zegar);
-    tv_okno(1, 0, MY_MAX - 1, MX_MAX - 1, L_STATUS_TITLE, 0, 1, base);
-    term_printf(2, 2, base, L_STATUS_SUMMARY,
+    tv_menu(menu, 2, 1);
+    tv_okno(TV_Y0, 0, MY_MAX - 1, MX_MAX - 1, L_STATUS_TITLE, 0, 1, base);
+    term_printf(3, 2, base, L_STATUS_SUMMARY,
                 summary.active, summary.queued, summary.alarms);
-    term_printf(3, 2, base, L_STATUS_PAGE,
+    term_printf(4, 2, base, L_STATUS_PAGE,
                 count == 0 ? 0 : page_start / page_size + 1,
                 count == 0 ? 0 : (count + page_size - 1) / page_size);
-    term_printf(4, 1, heading, "%-*.*s", w, w,
+    term_printf(5, 1, heading, "%-*.*s", w, w,
                 w >= 76 ? L_STATUS_COLUMNS : L_STATUS_COLUMNS_COMPACT);
 
-    if (count == 0) term_type(6, 3, L_STATUS_EMPTY, 0, base);
-    for (i = page_start, y = 5; i < page_end; i++, y++) {
+    if (count == 0) term_type(7, 3, L_STATUS_EMPTY, 0, base);
+    for (i = page_start, y = 6; i < page_end; i++, y++) {
         unsigned int row_attr = i == selected ? selected_attr : base;
         if (rows[i].state != SYS_STATUS_DISABLED && rows[i].alarm != RT_ALARM_OK)
             row_attr = alarm_attr;

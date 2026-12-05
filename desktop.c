@@ -18,11 +18,11 @@
 #define DESK_TILE_H    5    /* ramka + 3 wiersze tresci */
 #define DESK_DLG_H     6    /* dialog aplikacji: ramka, odstep, przyciski, cien, opis, ramka */
 #define DESK_BTN_W     18
-/* wysokosc tresci: 2 wiersze kafelkow (z cieniem), odstep, dialog z cieniem */
+/* wysokosc tresci: 2 wiersze kafelkow (z cieniem), odstep, panel z cieniem */
 #define DESK_CONTENT_H (2 * (DESK_TILE_H + 1) + 1 + DESK_DLG_H + 1)
 
-/* Kolory w stylu Turbo Vision (tv.h): kafelki to nieaktywne niebieskie
-   okna, aplikacje - szary dialog z zielonymi przyciskami. */
+/* Kolory (tv.h): kafelki to niebieskie okna, aplikacje - czerwony panel
+   wyrozniony z szarymi przyciskami. */
 static const unsigned int DESK_TILE  = TV_WIN_PLAIN;
 static const unsigned int DESK_ALARM = TV_ALARM;
 static const unsigned int DESK_CHART = TV_WIN_CHART;
@@ -95,9 +95,11 @@ static void desk_tile(int y, int x, int w, const char *title, char lines[3][160]
 static void desk_top_bar(time_t now)
 {
     static const char *dni[7] = {L_DESK_DAYS};
-    char right[48];
+    char right[128];
     struct tm *t = localtime(&now);
-    snprintf(right, sizeof(right), "%s %02d.%02d.%04d  %02d:%02d:%02d ",
+    const char *menu[] = {L_DESK_MENU_DESK, L_DESK_MENU_NEW, L_DESK_MENU_SENSOR,
+                          L_DESK_MENU_EVENTS, L_DESK_MENU_RTLOG, L_DESK_MENU_LOGOUT};
+    snprintf(right, sizeof(right), L_DESK_BAR_RIGHT, konto_operator(),
              dni[t->tm_wday], t->tm_mday, t->tm_mon + 1, t->tm_year + 1900,
              t->tm_hour, t->tm_min, t->tm_sec);
     tv_pasek_menu(L_DESK_TITLE, right);
@@ -105,8 +107,9 @@ static void desk_top_bar(time_t now)
         char nowe[24];
         snprintf(nowe, sizeof(nowe), L_DESK_NEW, powiadom_nieprzeczytane());
         term_printf(0, MX_MAX - (int)strlen(right) - (int)strlen(nowe) - 1,
-                    DESK_ALARM, "%s", nowe);
+                    TV_BAR_ALARM, "%s", nowe);
     }
+    tv_menu(menu, (int)(sizeof(menu) / sizeof(menu[0])), 0);
 }
 
 /* Najnowsze zdarzenie, gdy baner ma byc widoczny; inaczej NULL. */
@@ -123,8 +126,8 @@ static void desk_bottom_bar(time_t now, int n)
     const struct pow_zdarzenie *z = desk_banner_event(now);
     char line[160], apps[32];
     if (z == NULL) {
-        const char *items[] = {L_DESK_ST_ESC, apps, L_DESK_ST_NEW, L_DESK_ST_SENSOR,
-                               L_DESK_ST_EVENTS, L_DESK_ST_RTLOG, L_DESK_ST_LOGOUT};
+        const char *items[] = {L_DESK_ST_ESC, apps, L_DESK_ST_TAB, L_DESK_ST_ENTER,
+                               L_DESK_ST_NEW, L_DESK_ST_EVENTS, L_DESK_ST_LOGOUT};
         snprintf(apps, sizeof(apps), L_DESK_ST_APPS, n);
         tv_status(items, (int)(sizeof(items) / sizeof(items[0])));
         return;
@@ -232,19 +235,19 @@ static void desk_icons(int y, int x0, int width, const struct desktop_app apps[]
     int i, gap, x, w = DESK_BTN_W, inner = width - 4;
     char label[48];
     if (n <= 0) return;
-    tv_dialog(y, x0, y + DESK_DLG_H - 1, x0 + width - 1,
-              konto_rola() == ROLA_ADMIN ? L_DESK_APPS_ADMIN : L_DESK_APPS);
+    tv_panel(y, x0, y + DESK_DLG_H - 1, x0 + width - 1,
+             konto_rola() == ROLA_ADMIN ? L_DESK_APPS_ADMIN : L_DESK_APPS);
     gap = (inner - n * (w + 1)) / (n + 1);
     if (gap < 1) { gap = 1; w = (inner - (n + 1)) / n - 1; }
     for (i = 0, x = x0 + 2 + gap; i < n; i++, x += w + 1 + gap) {
         snprintf(label, sizeof(label), "~%d~ %s", i + 1, apps[i].label);
         if (tv_dl(label) > w - 2) snprintf(label, sizeof(label), "%s", apps[i].label);
-        tv_przycisk(y + 2, x, w, label, i == sel, 0);
+        tv_przycisk(y + 2, x, w, label, i == sel, 0, TV_ACC);
     }
     if (sel >= 0 && sel < n) {
         char opis[200];
         snprintf(opis, sizeof(opis), L_DESK_SELECTED, apps[sel].descr);
-        term_printf(y + 4, x0 + 2, TV_DLG, "%-*.*s", inner, inner, opis);
+        term_printf(y + 4, x0 + 2, TV_ACC, "%-*.*s", inner, inner, opis);
     }
 }
 
@@ -258,10 +261,10 @@ static void desk_draw(const struct desktop_app apps[], int n, int sel, time_t no
 
     desk_collect(&d, now);
     desk_top_bar(now);
-    tv_pulpit(1, MY_MAX - 1);
+    tv_pulpit(TV_Y0, MY_MAX - 1);
     /* tresc (kafelki, odstep, ikony z opisem) wysrodkowana w pionie */
-    y = 1 + (MY_MAX - 1 - DESK_CONTENT_H) / 2;
-    if (y < 2) y = 2;
+    y = TV_Y0 + (MY_MAX - TV_Y0 - DESK_CONTENT_H) / 2;
+    if (y < TV_Y0 + 1) y = TV_Y0 + 1;
     desk_tiles(y, x0, width, &d, now);
     y += 2 * (DESK_TILE_H + 1) + 1;
     desk_icons(y, x0, width, apps, n, sel);
@@ -296,7 +299,7 @@ static void desk_events_draw(int wymus)
     ostatnio = now;
     desk_draw(desk_apps_cur, desk_n_cur, desk_sel_cur, now);
     n = powiadom_liczba();
-    if (n > MY_MAX - 6) n = MY_MAX - 6;
+    if (n > MY_MAX - 7) n = MY_MAX - 7;
     for (i = 0; i < n; i++) {
         const struct pow_zdarzenie *z = powiadom_zdarzenie(i);
         struct tm *t = localtime(&z->czas);
@@ -310,7 +313,7 @@ static void desk_events_draw(int wymus)
     width = MX_MAX - 7;
     if (width > POW_TEXT + 14) width = POW_TEXT + 14;
     xp = (MX_MAX + 1 - width) / 2;
-    yp = 2;
+    yp = TV_Y0 + 1;
     ui_rysuj_okno(yp, xp, yp + n + 2, xp + width, L_DESK_EVENTS, w, n + 1, -1, 2);
     term_flush();
 }
@@ -342,7 +345,7 @@ static void desk_rtlog_draw(int wymus)
              rtlog_suma(RTLOG_KOLEJKA), rtlog_suma(RTLOG_USUNIETO));
     w[0] = rows[0];
     n = rtlog_liczba();
-    if (n > MY_MAX - 7) n = MY_MAX - 7;
+    if (n > MY_MAX - 8) n = MY_MAX - 8;
     if (n < 0) n = 0;
     for (i = 0; i < n; i++) {
         const struct rtlog_wpis *e = rtlog_wpis(i);
@@ -364,7 +367,7 @@ static void desk_rtlog_draw(int wymus)
     width = 60;
     if (width > MX_MAX - 7) width = MX_MAX - 7;
     xp = (MX_MAX + 1 - width) / 2;
-    yp = 2;
+    yp = TV_Y0 + 1;
     ui_rysuj_okno(yp, xp, yp + n + 3, xp + width, L_DESK_RTLOG, w, n + 2, -1, 2);
     term_flush();
 }

@@ -6,14 +6,14 @@
 #include "tv.h"
 #include "zadania.h"
 struct agenda* Agenda = NULL;
-int X_time = 30, X_tyt = 3, Liczba_opcji; /* X_tyt: za znakiem menu paska (tv.h) */
+int X_time = 30, X_tyt = 1, Liczba_opcji; /* X_tyt: poczatek paska informacyjnego (tv.h) */
 // kolory poczatkowe
 /* kolory w stylu Turbo Vision (tv.h): formularze jak szare dialogi, pole
    wpisu jak linia wpisu, zegar i tytul w szarym pasku menu */
 unsigned int attr = TV_DLG | TERM_FLUSH;
 unsigned int at_wpis = TV_INPUT | TERM_FLUSH;
-unsigned int attr_time = TV_MENU | TERM_FLUSH;
-unsigned int attr_title = TV_MENU | TERM_FLUSH;
+unsigned int attr_time = TV_BAR | TERM_FLUSH;
+unsigned int attr_title = TV_BAR | TERM_FLUSH;
 #include "konfig.h"
 #include "dek_budz.h"   /* budz_blankiet, budz_wczytaj_z_pliku */
 #include "mqtt_pub.h"   /* mqtt_auto_start */

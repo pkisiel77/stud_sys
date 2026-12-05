@@ -27,15 +27,19 @@ haśle pojawia się komunikat z numerem próby; po 3 nieudanych próbach system
 kończy pracę. `Esc` kończy pracę od razu. Logowania i wylogowania są zapisywane
 w `/tmp/stud_sys.log`.
 
-Ekrany wyglądają jak programy Borlanda z Turbo Vision: niebieski pulpit
-z rastrem, szary pasek menu u góry, status line u dołu (klawisz na czerwono,
-np. `Esc Koniec`), okna z podwójną ramką, ikoną `[■]` i cieniem, dialogi
-na szaro z zielonymi przyciskami. Zaznaczony przycisk jest jaśniejszy
-i ujęty w `» «`.
+Ekrany wyglądają jak programy DOS-owe w stylu Turbo Vision: jednolity
+niebieski pulpit, cyjanowy pasek informacyjny u góry (program, ekran,
+operator, data i zegar), pod nim szary pasek menu (aktywna pozycja na
+czarnym tle, klawisze na czerwono), u dołu pasek klawiszy (klawisz biały
+na czarnym, opis na cyjanowym, np. `Esc Koniec`). Okna mają podwójną
+ramkę, tytuł `[ TYTUŁ ]` i czarny cień; pola wpisu są cyjanowe, przyciski
+szare. Zaznaczony przycisk jest czarny i oznaczony `▶`.
 
 Po zalogowaniu widoczny jest **pulpit** - ekran główny systemu:
 
-- górny pasek menu: nazwa systemu, dzień tygodnia, data i zegar,
+- górny pasek: nazwa systemu, operator, dzień tygodnia, data i zegar,
+- pasek menu z klawiszami akcji: `N` nowy budzik, `S` czujnik IoT,
+  `Z` zdarzenia, `H` historia (dziennik) RT, `W` wylogowanie,
 - cztery kafelki (okna na pulpicie) odświeżane co sekundę:
   - `BUDZIKI` - liczba aktywnych budzików i najbliższy z nich z odliczaniem,
   - `HARMONOGRAM RT` - aktywne zadania, kolejka i alarmy (alarm na czerwono),
@@ -43,7 +47,7 @@ Po zalogowaniu widoczny jest **pulpit** - ekran główny systemu:
     (znaki ` .:-=+*#`, próbki poza progami na czerwono), min/max i progi alarmu,
   - `SYSTEM` - zalogowany operator i jego rola, czas pracy, numer węzła,
     liczba usług, bloki pamięci; `W` wylogowuje (powrót do ekranu logowania),
-- dialog `APLIKACJE` z przyciskami:
+- czerwony panel `APLIKACJE` z przyciskami:
   - `1 Budzik` - lista budzików i formularz budzika,
   - `2 Demo IoT` - uruchamia symulowany czujnik i pokazuje jego pomiary w Stanie systemu,
   - `3 Stan systemu` - podgląd na żywo wszystkich zadań schedulera RT,
@@ -53,7 +57,7 @@ Po zalogowaniu widoczny jest **pulpit** - ekran główny systemu:
       (węzeł, usługi, zlecenia w agendzie, bloki pamięci); `Esc` zamyka podgląd,
       kolejny `Esc` wraca na pulpit,
     - `5 MQTT` - konfiguracja i połączenie publikacji pomiarów do brokera,
-- pod przyciskami opis zaznaczonej aplikacji, na dole status line z klawiszami.
+- pod przyciskami opis zaznaczonej aplikacji, na dole pasek klawiszy.
 
 Na pulpicie: strzałki lub `Tab` - wybór przycisku, `Enter` - otwarcie, `1`-`3` (administrator `1`-`5`) -
 otwarcie od razu, `Esc` - zakończenie pracy. Po powrocie z aplikacji zaznaczenie
