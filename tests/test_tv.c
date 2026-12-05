@@ -15,12 +15,12 @@ static void test_dl(void)
 static void test_status_ile(void)
 {
     const char *p[] = {"~Esc~ Koniec", "~N~ Budzik", "~Z~ Zdarzenia"};
-    /* 1 + 10 + 2 + 8 + 2 + 11 = 34 kolumny */
+    /* pozycja z odstepem: 10 + 2, 8 + 2, 11 + 2 = 35 kolumn */
     CHECK(tv_status_ile(p, 3, 80) == 3);
-    CHECK(tv_status_ile(p, 3, 34) == 3);
-    CHECK(tv_status_ile(p, 3, 33) == 2);
-    CHECK(tv_status_ile(p, 3, 11) == 1);
-    CHECK(tv_status_ile(p, 3, 10) == 0);
+    CHECK(tv_status_ile(p, 3, 35) == 3);
+    CHECK(tv_status_ile(p, 3, 34) == 2);
+    CHECK(tv_status_ile(p, 3, 12) == 1);
+    CHECK(tv_status_ile(p, 3, 11) == 0);
     CHECK(tv_status_ile(p, 0, 80) == 0);
 }
 

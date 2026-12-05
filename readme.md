@@ -38,16 +38,18 @@ wpisać hasło) i `admin` / `admin` (administrator). `Tab` przełącza pole,
 `Enter` loguje, `Esc` kończy pracę; po 3 nieudanych próbach system się zamyka.
 Logowania i wylogowania trafiają do `/tmp/stud_sys.log`.
 
-Interfejs jest w stylu **Borland Turbo Vision** (`tv.c`): niebieski pulpit
-z rastrem, szary pasek menu u góry, status line z wyróżnionymi klawiszami
-u dołu, niebieskie okna z podwójną ramką, ikoną zamknięcia `[■]` i cieniem
-oraz szare dialogi z zielonymi przyciskami. Ramki i znaki semigraficzne
+Interfejs jest w stylu DOS-owych programów **Turbo Vision** (`tv.c`):
+jednolity niebieski pulpit, cyjanowy pasek informacyjny i szary pasek menu
+u góry, pasek klawiszy u dołu (klawisz na czarnym, opis na cyjanowym),
+niebieskie okna z podwójną ramką, tytułem `[ TYTUŁ ]` i czarnym cieniem,
+cyjanowe pola wpisu, szare przyciski i czerwony panel aplikacji. Ramki i znaki semigraficzne
 wymagają terminala w UTF-8; w innym kodowaniu są rysowane znakami ACS.
 
 Po zalogowaniu widać **pulpit** (`desktop.c`) - ekran główny w stylu
 desktopu:
 
-- górny pasek menu z nazwą systemu, datą i zegarem,
+- górny pasek z nazwą systemu, operatorem, datą i zegarem, pod nim pasek menu
+  z klawiszami akcji (`N`, `S`, `Z`, `H`, `W`),
 - kafelki stanu odświeżane co sekundę: `BUDZIKI` (liczba i najbliższy budzik
   z odliczaniem), `HARMONOGRAM RT` (aktywne zadania, kolejka, alarmy),
   `CZUJNIK IoT` (wartość, alarm, wykres ostatnich pomiarów, progi), `SYSTEM` (operator, czas pracy, węzeł, pamięć; `W` wylogowuje),
@@ -60,7 +62,7 @@ desktopu:
   a administrator (`admin`) dodatkowo moduły administracyjne:
   - `4 O systemie` - podgląd logu systemu i informacje o systemie
   - `5 MQTT` - konfiguracja publikacji pomiarów do brokera
-- status line z klawiszami (`Esc Koniec`, `1-3 Otworz`, `N Budzik`, ...).
+- pasek klawiszy (`Esc Koniec`, `1-3 Otworz`, `Tab Wybor`, `Enter Uruchom`, ...).
 
 Aplikację wybiera się strzałkami lub `Tab` i otwiera `Enter`, albo od razu
 klawiszem `1`-`3`. Szybkie akcje: `N` - nowy budzik (formularz na pulpicie),
@@ -226,7 +228,7 @@ Testy (`tests/`, uruchamiane przez `ctest`):
 - `scheduler`, `terminal` — harmonogram RT i warstwa terminala,
 - `test_budz`, `test_mqtt` — Budzik (czas alarmu, format odliczania, plik budzików) i konfiguracja MQTT; plik testu włącza testowany `.c`, więc sprawdza też funkcje `static`,
 - `test_wewy` — funkcje tekstowe silnika formularzy (podział na słowa, kontrola liczb i znaków),
-- `test_tv` — znaczniki klawiszy `~X~` i dopasowanie status line do szerokości ekranu,
+- `test_tv` — znaczniki klawiszy `~X~` i dopasowanie paska klawiszy do szerokości ekranu,
 - `test_zadania` — zadania z pliku JSON: parser, ścisła walidacja z miejscem błędu, locale z przecinkiem, wstawianie do agendy,
 - `zadania_sprawdz_*` — `stud_sys --sprawdz` na poprawnym przykładzie i na pliku z błędami (kod wyjścia, miejsca błędów),
 - `ui_smoke` — program uruchamiany w pseudoterminalu, ekran czytany przez `pyte`: menu, dodanie i usunięcie budzika, odliczanie, Stan systemu, wyjście `Esc`,
@@ -288,7 +290,7 @@ sudo apt-get install libpaho-mqtt-dev
 - `core.c` - start systemu, pętla pulpitu
 - `desktop.c` - pulpit (ekran startowy): kafelki stanu i dialog aplikacji
 - `zadania.c` - zadania agendy z pliku JSON (parser cJSON w `third_party/cjson/`)
-- `tv.c` - wygląd w stylu Turbo Vision: pulpit, pasek menu, status line, okna, dialogi, przyciski
+- `tv.c` - wygląd w stylu Turbo Vision: pulpit, pasek informacyjny, pasek menu, pasek klawiszy, okna, dialogi, panel, przyciski
 - `sparkline.c` - historia pomiarów i wykres ASCII w kafelku czujnika
 - `powiadom.c` - dziennik zdarzeń systemu (powiadomienia na pulpicie)
 - `rtlog.c` - dziennik harmonogramu RT (zdarzenia agendy i kolejki)
