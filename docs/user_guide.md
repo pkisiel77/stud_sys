@@ -35,6 +35,12 @@ na czarnym, opis na cyjanowym, np. `Esc Koniec`). Okna mają podwójną
 ramkę, tytuł `[ TYTUŁ ]` i czarny cień; pola wpisu są cyjanowe, przyciski
 szare. Zaznaczony przycisk jest czarny i oznaczony `▶`.
 
+![Ekran logowania](screenshots/logowanie.png)
+
+![Pulpit](screenshots/pulpit.png)
+
+![Okno zdarzeń nad pulpitem (Z)](screenshots/zdarzenia.png)
+
 Po zalogowaniu widoczny jest **pulpit** - ekran główny systemu:
 
 - górny pasek: nazwa systemu, operator, dzień tygodnia, data i zegar,

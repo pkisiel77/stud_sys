@@ -45,6 +45,16 @@ niebieskie okna z podwójną ramką, tytułem `[ TYTUŁ ]` i czarnym cieniem,
 cyjanowe pola wpisu, szare przyciski i czerwony panel aplikacji. Ramki i znaki semigraficzne
 wymagają terminala w UTF-8; w innym kodowaniu są rysowane znakami ACS.
 
+![Pulpit stud_sys](docs/screenshots/pulpit.png)
+
+| Logowanie | Stan systemu |
+|---|---|
+| ![Logowanie](docs/screenshots/logowanie.png) | ![Stan systemu](docs/screenshots/stan_systemu.png) |
+| **Budzik** | **MQTT** |
+| ![Budzik](docs/screenshots/budzik.png) | ![MQTT](docs/screenshots/mqtt.png) |
+
+Więcej zrzutów (zdarzenia, wersja angielska): [`docs/screenshots/`](docs/screenshots/).
+
 Po zalogowaniu widać **pulpit** (`desktop.c`) - ekran główny w stylu
 desktopu:
 
