@@ -113,6 +113,7 @@ set(STUDSYS_COMMON_SOURCES
     konta.c
     login.c
     zadania.c
+    zad_dialog.c
     third_party/cjson/cJSON.c
 )
 

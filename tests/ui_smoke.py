@@ -34,14 +34,16 @@ TXT = {
            "m_nowy": "Nowy budzik...", "m_widok": "Dziennik RT", "alt_pomoc": "p", "m_o": "o",
            "o_prog": "O PROGRAMIE", "klawisze": "KLAWISZE",
            "koniec": "Zakonczyc prace systemu?", "kafel_budz": "BUDZIKI  [N] NOWY",
-           "alt_okno": "o", "m_wszystkie": "w"},
+           "alt_okno": "o", "m_wszystkie": "w", "zd": "NOWE ZADANIE",
+           "zd_nowe": "Nowe zadanie \"Json\" zapisane w ~/.stud_sys_zadania.json"},
     "EN": {"login": "LOGIN", "ikony3": "1-3 Open", "ikony5": "1-5 Open", "o_systemie": "About", "info": "Agenda tasks", "mqtt": "MQTT PUBLISHER", "zle_haslo": "Wrong operator or password (try 1 of 3)", "blokada": "Too many failed attempts", "operator": "Operator: student (operator)", "menu": "DESKTOP", "budzik": "Alarm", "kafel": "Next: ", "iot_on": "Value:", "iot_off": "Sensor is off", "pow_on": "IoT sensor started", "pasek": "Esc Quit", "dziennik": "EVENTS", "rtlog": "RT SCHEDULER LOG", "rt_dodano": "+ added", "lista": "ALARM LIST",
            "dodaj": "+++ Add new alarm +++", "nowy": "Save to agenda",
            "usun": "Delete alarm", "stan": "SYSTEM STATUS", "zad_ok": "Task file: 1 added",
            "m_nowy": "New alarm...", "m_widok": "RT log", "alt_pomoc": "h", "m_o": "a",
            "o_prog": "ABOUT", "klawisze": "KEYS",
            "koniec": "Exit the system?", "kafel_budz": "ALARMS  [N] NEW",
-           "alt_okno": "w", "m_wszystkie": "a"},
+           "alt_okno": "w", "m_wszystkie": "a", "zd": "NEW TASK",
+           "zd_nowe": "New task \"Json\" saved to ~/.stud_sys_zadania.json"},
 }
 
 
@@ -102,10 +104,26 @@ class Program:
         os.write(self.fd, b"\x1b" + letter.encode())  # Esc i litera naraz
         self.pump(settle)
 
+    def seen(self, needle, timeout):
+        end = time.time() + timeout
+        while time.time() < end:
+            if needle in self.text():
+                return True
+            self.pump(0.1)
+        return False
+
+    def quit_dialog(self):
+        """Esc na pulpicie az do dialogu potwierdzenia. Baner nowego
+        zdarzenia (np. alarm czujnika) zjada pierwszy Esc - wtedy kolejny."""
+        for _ in range(3):
+            self.key("ESC")
+            if self.seen(TXT_CUR["koniec"], 1.5):
+                return
+        fail(f"nie pojawilo sie na ekranie: {TXT_CUR['koniec']!r}", self)
+
     def quit(self):
-        """Esc na pulpicie: dialog potwierdzenia, Enter - Tak."""
-        self.key("ESC")
-        self.wait_for(TXT_CUR["koniec"])
+        """Koniec pracy: dialog potwierdzenia, Enter - Tak."""
+        self.quit_dialog()
         self.key("ENTER")
 
     def type(self, text):
@@ -317,8 +335,7 @@ def main():
         prog.type(t["m_wszystkie"])
         prog.wait_for(t["kafel_budz"])
         # Esc: dialog Tak/Nie - Tab na Nie, Enter zostaje na pulpicie
-        prog.key("ESC")
-        prog.wait_for(t["koniec"])
+        prog.quit_dialog()
         prog.key("TAB")
         prog.key("ENTER")
         prog.wait_gone(t["koniec"])
@@ -369,6 +386,21 @@ def main():
         prog.type("Z")
         prog.wait_for(t["zad_ok"])
         prog.wait_for("zadania[1].godzina")
+        prog.key("ESC")
+        # builder (J): budzik "Json" dopisany do pliku, zdarzenie w dzienniku
+        prog.type("j")
+        prog.wait_for(t["zd"])
+        prog.type("Json")             # fokus na polu Nazwa
+        for _ in range(4):
+            prog.key("TAB", 0.15)     # Godzina, Co ile, Wyprzedzenie, Zapisz
+        prog.key("ENTER")
+        prog.wait_gone(t["zd"])
+        with open(os.path.join(home, ".stud_sys_zadania.json")) as f:
+            zapis = f.read()
+        if '"Json"' not in zapis or '"Temp hala"' not in zapis:
+            fail(f"builder: zly plik zadan: {zapis!r}", prog)
+        prog.type("z")
+        prog.wait_for(t["zd_nowe"])
         prog.key("ESC")
         prog.quit()
         status = prog.wait_exit()

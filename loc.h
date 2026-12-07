@@ -384,6 +384,7 @@
     "1-5, Enter        open application", \
     "Tab, arrows       select application", \
     "N  new alarm      S  IoT sensor on/off", \
+    "J  new task (JSON file builder)", \
     "Z  events         H  RT scheduler log", \
     "W  log out        Esc  exit"
 #define L_DESK_ABOUT_TITLE  "ABOUT"
@@ -474,6 +475,20 @@
 #define L_ZAD_ERR_TOO_MANY  "%s: too many tasks (at most %d)"
 #define L_ZAD_ERR_WYWOLAN   "%s: only for mode \"seria\""
 #define L_ZAD_MORE          "JSON: ... and %d more errors"
+#define L_ZAD_ERR_MEM       "out of memory"
+#define L_ZAD_ERR_FILE_BAD  "%s: not a valid task file - not overwritten"
+#define L_ZAD_ERR_FILE_FULL "%s: the file already has %d tasks"
+#define L_ZAD_ERR_WRITE     "%s: cannot write the file"
+#define L_ZD_TITLE          "NEW TASK"
+#define L_ZD_LABELS "Type", "Name", "Time (HH:MM)", "Every [min]", "Ahead [min]", \
+    "Waveform", "Amplitude", "Frequency [Hz]", "Offset", "Threshold min", "Threshold max", \
+    "Mode", "Interval [s]", "Calls", "Priority", "Delay [s]"
+#define L_ZD_BTN_SAVE       "Save"
+#define L_ZD_BTN_CANCEL     "Cancel"
+#define L_ZD_ERR_NUM        "%s: number expected"
+#define L_ZD_ERR_INT        "%s: integer expected"
+#define L_POW_ZAD_NOWE      "New task \"%s\" saved to %s and started"
+#define L_DESK_MI_TASK      "New ~t~ask (JSON)..."
 #define L_POW_ZAD_ERR       "JSON: %s"
 #define L_POW_ZAD_NO_FILE   "Task file not found: %s"
 #define L_POW_ZAD_OK        "Task file: %d added, %d already present, %d errors"
@@ -545,6 +560,7 @@
     "1-5, Enter        otwarcie aplikacji", \
     "Tab, strzalki     wybor aplikacji", \
     "N  nowy budzik    S  czujnik IoT wl/wyl", \
+    "J  nowe zadanie (builder pliku JSON)", \
     "Z  zdarzenia      H  dziennik harmonogramu RT", \
     "W  wylogowanie    Esc  koniec pracy"
 #define L_DESK_ABOUT_TITLE  "O PROGRAMIE"
@@ -635,6 +651,20 @@
 #define L_ZAD_ERR_TOO_MANY  "%s: za duzo zadan (najwiecej %d)"
 #define L_ZAD_ERR_WYWOLAN   "%s: pole tylko dla trybu \"seria\""
 #define L_ZAD_MORE          "JSON: ... i %d kolejnych bledow"
+#define L_ZAD_ERR_MEM       "brak pamieci"
+#define L_ZAD_ERR_FILE_BAD  "%s: to nie jest poprawny plik zadan - nie nadpisano"
+#define L_ZAD_ERR_FILE_FULL "%s: plik ma juz %d zadan"
+#define L_ZAD_ERR_WRITE     "%s: nie mozna zapisac pliku"
+#define L_ZD_TITLE          "NOWE ZADANIE"
+#define L_ZD_LABELS "Typ", "Nazwa", "Godzina (HH:MM)", "Co ile [min]", "Wyprzedzenie [min]", \
+    "Przebieg", "Amplituda", "Czestotliwosc [Hz]", "Offset", "Prog min", "Prog max", \
+    "Tryb", "Interwal [s]", "Wywolan", "Priorytet", "Opoznienie [s]"
+#define L_ZD_BTN_SAVE       "Zapisz"
+#define L_ZD_BTN_CANCEL     "Anuluj"
+#define L_ZD_ERR_NUM        "%s: oczekiwano liczby"
+#define L_ZD_ERR_INT        "%s: oczekiwano liczby calkowitej"
+#define L_POW_ZAD_NOWE      "Nowe zadanie \"%s\" zapisane w %s i uruchomione"
+#define L_DESK_MI_TASK      "Nowe ~z~adanie (JSON)..."
 #define L_POW_ZAD_ERR       "JSON: %s"
 #define L_POW_ZAD_NO_FILE   "Brak pliku zadan: %s"
 #define L_POW_ZAD_OK        "Plik zadan: dodano %d, juz byly %d, bledy %d"

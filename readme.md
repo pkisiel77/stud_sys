@@ -119,7 +119,8 @@ Zadania można też opisać w pliku JSON (`~/.stud_sys_zadania.json` albo
 `./stud_sys --zadania examples/zadania.json`): budziki i symulowane czujniki
 z parametrami i harmonogramem są wstawiane do agendy przy starcie.
 `./stud_sys --sprawdz plik.json` sprawdza plik bez uruchamiania systemu
-(kod wyjścia 0/1). Format:
+(kod wyjścia 0/1). Na pulpicie `J` otwiera builder **Nowe zadanie**, który
+dopisuje zadanie do pliku i od razu je uruchamia. Format:
 [`docs/zadania_json.md`](docs/zadania_json.md).
 
 Gotowy scenariusz uruchomienia symulowanego czujnika opisano w
@@ -302,7 +303,8 @@ sudo apt-get install libpaho-mqtt-dev
 
 - `core.c` - start systemu, pętla pulpitu
 - `desktop.c` - pulpit (ekran startowy): kafelki stanu i dialog aplikacji
-- `zadania.c` - zadania agendy z pliku JSON (parser cJSON w `third_party/cjson/`)
+- `zadania.c` - zadania agendy z pliku JSON (parser cJSON w `third_party/cjson/`), dopisywanie zadań do pliku
+- `zad_dialog.c` - builder zadań: dialog „Nowe zadanie” (`J` na pulpicie)
 - `tv.c` - wygląd w stylu Turbo Vision: pulpit, pasek informacyjny, pasek menu, pasek klawiszy, okna, dialogi, panel, przyciski
 - `tv_menu.c` - rozwijane menu (F10, Alt+litera, strzałki) i dialogi z przyciskami (`tvd_pytanie()`, Tab); `Alt+litera` przychodzi z `GET_char()` jako `SPEC` + kod skaningowy jak w DOS
 - `sparkline.c` - historia pomiarów i wykres ASCII w kafelku czujnika

@@ -315,28 +315,188 @@ int zadania_parsuj(const char *json, struct zadanie_def *out, int max, struct za
     return n;
 }
 
-int zadania_wczytaj(const char *sciezka, struct zadanie_def *out, int max,
-                    struct zad_bledy *bl)
+/* Cala zawartosc pliku (do zwolnienia free()); NULL - nie da sie przeczytac. */
+static char *wczytaj_tekst(const char *sciezka)
 {
     FILE *fp = fopen(sciezka, "rb");
     char *buf;
     long dl;
-    int n;
-    memset(bl, 0, sizeof(*bl));
-    if (fp == NULL) return -1;
+    if (fp == NULL) return NULL;
     if (fseek(fp, 0, SEEK_END) != 0 || (dl = ftell(fp)) < 0 || dl > ZAD_PLIK_MAX ||
         fseek(fp, 0, SEEK_SET) != 0) {
         fclose(fp);
-        return -1;
+        return NULL;
     }
     buf = (char *)malloc((size_t)dl + 1);
-    if (buf == NULL) { fclose(fp); return -1; }
-    if (fread(buf, 1, (size_t)dl, fp) != (size_t)dl) { free(buf); fclose(fp); return -1; }
+    if (buf == NULL) { fclose(fp); return NULL; }
+    if (fread(buf, 1, (size_t)dl, fp) != (size_t)dl) { free(buf); fclose(fp); return NULL; }
     buf[dl] = '\0';
     fclose(fp);
+    return buf;
+}
+
+int zadania_wczytaj(const char *sciezka, struct zadanie_def *out, int max,
+                    struct zad_bledy *bl)
+{
+    char *buf = wczytaj_tekst(sciezka);
+    int n;
+    memset(bl, 0, sizeof(*bl));
+    if (buf == NULL) return -1;
     n = zadania_parsuj(buf, out, max, bl);
     free(buf);
     return n;
+}
+
+/* ---------------- zapis (builder zadan) ------------------------------ */
+
+/* float -> double z 6 cyframi znaczacymi: 0.1f zapisuje sie jako 0.1,
+   nie 0.100000001490116. */
+static double liczba(float v)
+{
+    char buf[32];
+    snprintf(buf, sizeof(buf), "%.6g", (double)v);
+    return strtod(buf, NULL);
+}
+
+static cJSON *zadanie_do_json(const struct zadanie_def *z)
+{
+    cJSON *o = cJSON_CreateObject();
+    if (o == NULL) return NULL;
+    if (z->typ == ZAD_BUDZIK) {
+        char godz[8];
+        snprintf(godz, sizeof(godz), "%02d:%02d", z->p.budzik.godz % 100, z->p.budzik.min % 100);
+        cJSON_AddStringToObject(o, "typ", "budzik");
+        cJSON_AddStringToObject(o, "nazwa", z->nazwa);
+        cJSON_AddStringToObject(o, "godzina", godz);
+        cJSON_AddNumberToObject(o, "co_ile_min", z->p.budzik.co_ile);
+        cJSON_AddNumberToObject(o, "wyprzedzenie_min", z->p.budzik.wyprzedz);
+    } else {
+        static const char kody[] = "sqwn";
+        static const char *const przebiegi[] = {"sinus", "prostokat", "pila", "szum"};
+        const char *p = strchr(kody, z->p.czujnik.przebieg);
+        cJSON *progi, *h;
+        cJSON_AddStringToObject(o, "typ", "czujnik");
+        cJSON_AddStringToObject(o, "nazwa", z->nazwa);
+        cJSON_AddStringToObject(o, "przebieg", przebiegi[p != NULL && *p ? p - kody : 0]);
+        cJSON_AddNumberToObject(o, "amplituda", liczba(z->p.czujnik.amplituda));
+        cJSON_AddNumberToObject(o, "czestotliwosc_hz", liczba(z->p.czujnik.czestotliwosc));
+        cJSON_AddNumberToObject(o, "offset", liczba(z->p.czujnik.offset));
+        progi = cJSON_AddArrayToObject(o, "progi");
+        cJSON_AddItemToArray(progi, cJSON_CreateNumber(liczba(z->p.czujnik.prog_min)));
+        cJSON_AddItemToArray(progi, cJSON_CreateNumber(liczba(z->p.czujnik.prog_max)));
+        h = cJSON_AddObjectToObject(o, "harmonogram");
+        cJSON_AddStringToObject(h, "tryb", z->h.tryb == 's' ? "seria" :
+                                           z->h.tryb == 't' ? "jednorazowe" : "staly");
+        cJSON_AddNumberToObject(h, "interwal_s", z->h.interwal);
+        if (z->h.tryb == 's') cJSON_AddNumberToObject(h, "wywolan", z->h.wywolan);
+        cJSON_AddNumberToObject(h, "priorytet", z->h.priorytet);
+        cJSON_AddNumberToObject(h, "opoznienie_s", z->h.opoznienie);
+    }
+    return o;
+}
+
+/* cJSON_Print z kropka dziesietna niezaleznie od LC_NUMERIC. */
+static char *drukuj(const cJSON *o)
+{
+    char stare[64], *t;
+    const char *lc = setlocale(LC_NUMERIC, NULL);
+    snprintf(stare, sizeof(stare), "%s", lc != NULL ? lc : "C");
+    setlocale(LC_NUMERIC, "C");
+    t = cJSON_Print(o);
+    setlocale(LC_NUMERIC, stare);
+    return t;
+}
+
+static cJSON *parsuj_c(const char *t)
+{
+    char stare[64];
+    cJSON *o;
+    const char *lc = setlocale(LC_NUMERIC, NULL);
+    snprintf(stare, sizeof(stare), "%s", lc != NULL ? lc : "C");
+    setlocale(LC_NUMERIC, "C");
+    o = cJSON_ParseWithOpts(t, NULL, 1);
+    setlocale(LC_NUMERIC, stare);
+    return o;
+}
+
+int zadania_sprawdz_def(const struct zadanie_def *z, struct zadanie_def *out,
+                        struct zad_bledy *bl)
+{
+    cJSON *root = cJSON_CreateObject(), *lista, *o = zadanie_do_json(z);
+    char *t;
+    int n = 0;
+    memset(bl, 0, sizeof(*bl));
+    if (root == NULL || o == NULL) {
+        cJSON_Delete(root);
+        cJSON_Delete(o);
+        blad(bl, "%s", L_ZAD_ERR_MEM);
+        return 0;
+    }
+    cJSON_AddNumberToObject(root, "wersja", 1);
+    lista = cJSON_AddArrayToObject(root, "zadania");
+    cJSON_AddItemToArray(lista, o);
+    t = drukuj(root);
+    cJSON_Delete(root);
+    if (t == NULL) { blad(bl, "%s", L_ZAD_ERR_MEM); return 0; }
+    n = zadania_parsuj(t, out, 1, bl);
+    free(t);
+    return n == 1 && bl->wszystkie == 0;
+}
+
+int zadania_dopisz(const char *sciezka, const struct zadanie_def *z, struct zad_bledy *bl)
+{
+    struct zadanie_def spr;
+    char *tekst, *t, tmp[300];
+    cJSON *root, *lista;
+    FILE *fp;
+    int nr, ok;
+
+    if (!zadania_sprawdz_def(z, &spr, bl)) return -1;
+    tekst = wczytaj_tekst(sciezka);
+    if (tekst == NULL) {
+        FILE *test = fopen(sciezka, "rb");
+        if (test != NULL) {                     /* jest, ale za duzy albo nieczytelny */
+            fclose(test);
+            blad(bl, L_ZAD_ERR_FILE_BAD, sciezka);
+            return -1;
+        }
+        root = cJSON_CreateObject();            /* nowy plik */
+        cJSON_AddNumberToObject(root, "wersja", 1);
+        cJSON_AddArrayToObject(root, "zadania");
+    } else {
+        root = parsuj_c(tekst);
+        free(tekst);
+    }
+    lista = root != NULL ? cJSON_GetObjectItemCaseSensitive(root, "zadania") : NULL;
+    if (root == NULL || !cJSON_IsObject(root) || !cJSON_IsArray(lista)) {
+        /* zepsutego pliku nie nadpisujemy - uzytkownik moze go poprawic */
+        cJSON_Delete(root);
+        blad(bl, L_ZAD_ERR_FILE_BAD, sciezka);
+        return -1;
+    }
+    nr = cJSON_GetArraySize(lista);
+    if (nr >= ZAD_MAX) {
+        cJSON_Delete(root);
+        blad(bl, L_ZAD_ERR_FILE_FULL, sciezka, ZAD_MAX);
+        return -1;
+    }
+    cJSON_AddItemToArray(lista, zadanie_do_json(z));
+    t = drukuj(root);
+    cJSON_Delete(root);
+    if (t == NULL) { blad(bl, "%s", L_ZAD_ERR_MEM); return -1; }
+
+    /* zapis przez plik tymczasowy: przerwany zapis nie psuje pliku */
+    snprintf(tmp, sizeof(tmp), "%s.tmp", sciezka);
+    fp = fopen(tmp, "wb");
+    ok = fp != NULL && fputs(t, fp) >= 0 && fputc('\n', fp) != EOF;
+    if (fp != NULL && fclose(fp) != 0) ok = 0;
+    free(t);
+    if (!ok || rename(tmp, sciezka) != 0) {
+        remove(tmp);
+        blad(bl, L_ZAD_ERR_WRITE, sciezka);
+        return -1;
+    }
+    return nr;
 }
 
 int zadania_sprawdz(const char *sciezka)
@@ -462,6 +622,13 @@ int zadania_uruchom(const struct zadanie_def *z, int n, int *pominiete)
     return wstawione;
 }
 
+static char zad_plik[256];  /* plik zadan biezacej sesji (zadania_start) */
+
+const char *zadania_plik_sesji(void)
+{
+    return zad_plik[0] != '\0' ? zad_plik : zadania_sciezka_domyslna();
+}
+
 int zadania_start(const char *sciezka)
 {
     static struct zadanie_def z[ZAD_MAX];
@@ -469,6 +636,7 @@ int zadania_start(const char *sciezka)
     const char *plik = sciezka != NULL ? sciezka : zadania_sciezka_domyslna();
     int n, i, wstawione, pominiete;
 
+    snprintf(zad_plik, sizeof(zad_plik), "%s", plik);
     n = zadania_wczytaj(plik, z, ZAD_MAX, &bl);
     if (n < 0) {
         if (sciezka == NULL) return 0;          /* brak domyslnego pliku to nie blad */

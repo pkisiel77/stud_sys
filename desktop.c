@@ -14,6 +14,7 @@
 #include "ui_wpis.h"
 #include "tv.h"
 #include "tv_menu.h"
+#include "zad_dialog.h"
 
 #define DESK_MAX_WIDTH 100  /* szerzej nie rozciagamy kafelkow */
 #define DESK_TILE_H    5    /* ramka + 3 wiersze tresci */
@@ -276,6 +277,7 @@ static void desk_icons(int y, int x0, int width, const struct desktop_app apps[]
 
 static const struct tvm_pozycja desk_m_system[] = {
     {L_DESK_MI_NEW, "N", 'n'},
+    {L_DESK_MI_TASK, "J", 'j'},
     {L_DESK_MI_SENSOR, "S", 's'},
     {NULL, NULL, TVM_SEPARATOR},
     {L_DESK_MI_LOGOUT, "W", 'w'},
@@ -590,6 +592,11 @@ static int desk_action(int key, const struct desktop_app apps[], int n, int sel)
     case 'n': case 'N':
         desk_apps_cur = apps; desk_n_cur = n; desk_sel_cur = sel;
         budz_nowy_na_tle(desk_tlo);
+        setcursor(nocursor);
+        return 1;
+    case 'j': case 'J':
+        desk_apps_cur = apps; desk_n_cur = n; desk_sel_cur = sel;
+        zad_dialog_nowe(desk_tlo);
         setcursor(nocursor);
         return 1;
     case 's': case 'S':
