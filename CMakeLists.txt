@@ -280,3 +280,36 @@ if(BUILD_TESTING)
         endif()
     endif()
 endif()
+
+# ----------------------------------------------------------------
+# GNU Make 3.x (systemowy /usr/bin/make na macOS) porownuje czasy plikow
+# z dokladnoscia do 1 s: naglowek zmieniony w tej samej sekundzie, w ktorej
+# skonczyl sie build, ma "ten sam" czas co obiekty i nie wymusza przebudowy
+# (issue #86). Wtedy build konczy sie odczekaniem 1 s (cel studsys_ts_guard),
+# wiec kazda pozniejsza zmiana jest juz nowsza od obiektow. Ninja i GNU Make
+# 4.x porownuja czasy z wieksza dokladnoscia i nie potrzebuja tego.
+# ----------------------------------------------------------------
+set(_studsys_ts_guard_default OFF)
+if(CMAKE_GENERATOR MATCHES "Makefiles" AND CMAKE_MAKE_PROGRAM)
+    execute_process(COMMAND "${CMAKE_MAKE_PROGRAM}" --version
+                    OUTPUT_VARIABLE _studsys_make_ver ERROR_QUIET)
+    if(_studsys_make_ver MATCHES "GNU Make 3\\.")
+        set(_studsys_ts_guard_default ON)
+    endif()
+endif()
+option(STUDSYS_TS_GUARD "Wait 1 s after the build (make with 1-second timestamps)"
+       ${_studsys_ts_guard_default})
+if(STUDSYS_TS_GUARD)
+    get_property(_studsys_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+    add_custom_target(studsys_ts_guard ALL
+        COMMAND "${CMAKE_COMMAND}" -E sleep 1
+        COMMENT "Waiting 1 s: make compares file times to the second (STUDSYS_TS_GUARD)"
+        VERBATIM)
+    foreach(_t IN LISTS _studsys_targets)
+        get_target_property(_typ ${_t} TYPE)
+        if(_typ STREQUAL "EXECUTABLE" OR _typ STREQUAL "OBJECT_LIBRARY")
+            add_dependencies(studsys_ts_guard ${_t})
+        endif()
+    endforeach()
+    message(STATUS "STUDSYS_TS_GUARD: on (${CMAKE_MAKE_PROGRAM} has 1-second timestamps; Ninja avoids the wait)")
+endif()
