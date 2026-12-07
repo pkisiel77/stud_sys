@@ -21,6 +21,7 @@ struct agenda* SysQ[Q_SIZE];
 int AgendaMax = -1, NoServisMax = -1;
 char select_mode = MAX_PRIOR;
 time_t sek_akt;
+void (*scheduler_po_sekundzie)(void) = NULL;
 
 static void** RepDataPtr[L_REP_MAX];
 static int report_act[L_REP_MAX + 2];
@@ -77,6 +78,7 @@ void chk_time(void)
         dt = sek1970 - sek_akt;
         sek_akt = sek1970;
         check_agenda(dt);
+        if (scheduler_po_sekundzie != NULL) scheduler_po_sekundzie();
     }
 }
 

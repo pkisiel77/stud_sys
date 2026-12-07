@@ -65,7 +65,9 @@ Pełny przykład: [`examples/zadania.json`](../examples/zadania.json).
     { "typ": "budzik", "nazwa": "Przerwa na kawe", "godzina": "10:30",
       "co_ile_min": 5, "wyprzedzenie_min": 15 },
     { "typ": "czujnik", "nazwa": "Temp hala", "progi": [12, 28],
-      "harmonogram": { "tryb": "staly", "interwal_s": 1 } }
+      "harmonogram": { "tryb": "staly", "interwal_s": 1 } },
+    { "typ": "regula", "nazwa": "Za goraco", "zadanie": "Temp hala",
+      "warunek": ">", "prog": 29, "akcja": "powiadom" }
   ]
 }
 ```
@@ -143,6 +145,31 @@ się w formularzu MQTT.
  "topic": "stud_sys", "zrodlo": "Temp hala", "harmonogram": {"interwal_s": 10}}
 ```
 
+### `regula`
+
+Prosta reguła: warunek na wartości innego zadania (wartość pomiaru, jak
+w Stanie systemu) i akcja.
+
+| Pole | Wymagane | Wartość | Domyślnie |
+|---|---|---|---|
+| `nazwa` | tak | tekst 1-23 znaki | |
+| `zadanie` | tak | nazwa zadania w agendzie, np. `"Temp hala"` | |
+| `warunek` | tak | `>`, `>=`, `<`, `<=` | |
+| `prog` | tak | liczba | |
+| `akcja` | nie | `powiadom` (wpis w dzienniku zdarzeń), `zatrzymaj` (koniec zadania + wpis) | `powiadom` |
+
+Reguły sprawdza planista co sekundę (bez bloku `harmonogram`). Akcja jest
+wykonywana przy **przejściu** warunku z fałszu na prawdę, a nie co sekundę;
+dla `powiadom` dziennik dostaje też wpis, gdy wartość wróci do normy.
+Zadanie bez żadnego pomiaru nie jest oceniane. Jeśli przy starcie w agendzie
+nie ma zadania o nazwie z pola `zadanie` (np. literówka), dziennik zdarzeń
+to zgłasza. Reguła o nazwie już istniejącej reguły jest pomijana.
+
+```json
+{"typ": "regula", "nazwa": "Awaria", "zadanie": "Temp hala",
+ "warunek": "<", "prog": 0, "akcja": "zatrzymaj"}
+```
+
 ### `harmonogram`
 
 Pola rekordu agendy (`struct agenda`).
@@ -176,6 +203,8 @@ z kropką (`0.25`) niezależnie od ustawień regionalnych systemu.
   (budziki aplikacji Budzik), `zadania_plik_sesji()`,
 - `budz.c` - `budz_zapisz_do_pliku()` i migracja `budz_migruj_dat()`,
 - `mqtt_pub.c` - `mqtt_wstaw()` (zadanie `mqtt` w agendzie, filtr `zrodlo`),
+- `reguly.c` / `reguly.h` - reguły: ocena co sekundę (`scheduler_po_sekundzie`
+  w `scheduler.c`), akcja przy zmianie warunku,
 - `zadania.c` / `zadania.h` - parser (`zadania_parsuj()`, `zadania_wczytaj()`),
   wstawianie do agendy (`zadania_uruchom()`) i start systemu (`zadania_start()`),
 - parser JSON: [cJSON](https://github.com/DaveGamble/cJSON) 1.7.18 w

@@ -8,6 +8,7 @@
 #include "dek_budz.h"
 #include "sensor_sim.h"
 #include "mqtt_pub.h"
+#include "reguly.h"
 #include "powiadom.h"
 #include "third_party/cjson/cJSON.h"
 #include "zadania.h"
@@ -281,12 +282,46 @@ static int parsuj_mqtt(const cJSON *o, struct zadanie_def *z, const char *gdzie,
     return ok;
 }
 
+/* Regula: warunek na wartosci innego zadania i akcja (reguly.h). */
+static int parsuj_regule(const cJSON *o, struct zadanie_def *z, const char *gdzie,
+                         struct zad_bledy *bl)
+{
+    static const char *const dozwolone[] = {"typ", "nazwa", "zadanie", "warunek", "prog",
+                                            "akcja", NULL};
+    static const char *const ops[] = {">", ">=", "<", "<=", NULL};
+    static const char *const akcje[] = {"powiadom", "zatrzymaj", NULL};
+    char m[96];
+    int ok = klucze(o, dozwolone, gdzie, bl) == 0;
+
+    ok &= pole_str(o, "nazwa", ZAD_NAZWA_RT - 1, NULL, z->nazwa, sizeof(z->nazwa), gdzie, bl);
+    ok &= pole_str(o, "zadanie", ZAD_NAZWA_RT - 1, NULL, z->p.regula.zadanie,
+                   sizeof(z->p.regula.zadanie), gdzie, bl);
+    if (cJSON_GetObjectItemCaseSensitive(o, "warunek") == NULL) {
+        miejsce(m, sizeof(m), gdzie, "warunek");
+        blad(bl, L_ZAD_ERR_MISSING, m);
+        ok = 0;
+    } else {
+        ok &= pole_enum(o, "warunek", ops, ">g<l", ">, >=, <, <=", '>', &z->p.regula.op,
+                        gdzie, bl);
+    }
+    if (cJSON_GetObjectItemCaseSensitive(o, "prog") == NULL) {
+        miejsce(m, sizeof(m), gdzie, "prog");
+        blad(bl, L_ZAD_ERR_MISSING, m);
+        ok = 0;
+    } else {
+        ok &= pole_float(o, "prog", -1e6, 1e6, 0.0f, &z->p.regula.prog, gdzie, bl);
+    }
+    ok &= pole_enum(o, "akcja", akcje, "pz", "powiadom, zatrzymaj", 'p', &z->p.regula.akcja,
+                    gdzie, bl);
+    return ok;
+}
+
 /* ---------------- plik ----------------------------------------------- */
 
 int zadania_parsuj(const char *json, struct zadanie_def *out, int max, struct zad_bledy *bl)
 {
     static const char *const dozwolone[] = {"wersja", "zadania", NULL};
-    static const char *const typy[] = {"budzik", "czujnik", "mqtt", NULL};
+    static const char *const typy[] = {"budzik", "czujnik", "mqtt", "regula", NULL};
     cJSON *root;
     const cJSON *lista, *o;
     int wersja = 0, n = 0, i = 0;
@@ -337,7 +372,8 @@ int zadania_parsuj(const char *json, struct zadanie_def *out, int max, struct za
             blad(bl, L_ZAD_ERR_MISSING, m);
             continue;
         }
-        if (!pole_enum(o, "typ", typy, "bcm", "budzik, czujnik, mqtt", 0, &typ, gdzie, bl))
+        if (!pole_enum(o, "typ", typy, "bcmr", "budzik, czujnik, mqtt, regula", 0, &typ,
+                       gdzie, bl))
             continue;
         if (typ == 'b') {
             z.typ = ZAD_BUDZIK;
@@ -345,6 +381,9 @@ int zadania_parsuj(const char *json, struct zadanie_def *out, int max, struct za
         } else if (typ == 'm') {
             z.typ = ZAD_MQTT;
             ok = parsuj_mqtt(o, &z, gdzie, bl);
+        } else if (typ == 'r') {
+            z.typ = ZAD_REGULA;
+            ok = parsuj_regule(o, &z, gdzie, bl);
         } else {
             z.typ = ZAD_CZUJNIK;
             ok = parsuj_czujnik(o, &z, gdzie, bl);
@@ -413,7 +452,14 @@ static cJSON *zadanie_do_json(const struct zadanie_def *z)
 {
     cJSON *o = cJSON_CreateObject();
     if (o == NULL) return NULL;
-    if (z->typ == ZAD_MQTT) {
+    if (z->typ == ZAD_REGULA) {
+        cJSON_AddStringToObject(o, "typ", "regula");
+        cJSON_AddStringToObject(o, "nazwa", z->nazwa);
+        cJSON_AddStringToObject(o, "zadanie", z->p.regula.zadanie);
+        cJSON_AddStringToObject(o, "warunek", reguly_op_tekst(z->p.regula.op));
+        cJSON_AddNumberToObject(o, "prog", liczba(z->p.regula.prog));
+        cJSON_AddStringToObject(o, "akcja", z->p.regula.akcja == 'z' ? "zatrzymaj" : "powiadom");
+    } else if (z->typ == ZAD_MQTT) {
         cJSON_AddStringToObject(o, "typ", "mqtt");
         cJSON_AddStringToObject(o, "nazwa", z->nazwa);
         cJSON_AddStringToObject(o, "broker", z->p.mqtt.broker);
@@ -614,6 +660,10 @@ int zadania_sprawdz(const char *sciezka)
         if (z[i].typ == ZAD_BUDZIK)
             printf(L_ZAD_CHK_BUDZIK, z[i].nr, z[i].nazwa, z[i].p.budzik.godz, z[i].p.budzik.min,
                    z[i].p.budzik.co_ile, z[i].p.budzik.wyprzedz);
+        else if (z[i].typ == ZAD_REGULA)
+            printf(L_ZAD_CHK_REGULA, z[i].nr, z[i].nazwa, z[i].p.regula.zadanie,
+                   reguly_op_tekst(z[i].p.regula.op), (double)z[i].p.regula.prog,
+                   z[i].p.regula.akcja == 'z' ? "zatrzymaj" : "powiadom");
         else if (z[i].typ == ZAD_MQTT)
             printf(L_ZAD_CHK_MQTT, z[i].nr, z[i].nazwa, z[i].p.mqtt.broker, z[i].p.mqtt.port,
                    z[i].p.mqtt.topic, z[i].p.mqtt.zrodlo[0] ? z[i].p.mqtt.zrodlo : "*",
@@ -735,6 +785,18 @@ int zadania_uruchom(const struct zadanie_def *z, int n, int *pominiete)
         } else if (z[i].typ == ZAD_MQTT) {
             if (mqtt_w_agendzie()) { pom++; continue; }
             poz = uruchom_mqtt(&z[i]);
+        } else if (z[i].typ == ZAD_REGULA) {
+            struct regula r;
+            int w;
+            memset(&r, 0, sizeof(r));
+            snprintf(r.nazwa, sizeof(r.nazwa), "%.*s", (int)sizeof(r.nazwa) - 1, z[i].nazwa);
+            snprintf(r.zadanie, sizeof(r.zadanie), "%s", z[i].p.regula.zadanie);
+            r.op = z[i].p.regula.op;
+            r.akcja = z[i].p.regula.akcja;
+            r.prog = z[i].p.regula.prog;
+            w = reguly_dodaj(&r);
+            if (w == 0) { pom++; continue; }
+            poz = w > 0 ? 0 : -1;
         } else {
             poz = uruchom_czujnik(&z[i]);
         }
@@ -769,6 +831,9 @@ int zadania_start(const char *sciezka)
     for (i = 0; i < bl.n; i++) powiadom(POW_ALARM, L_POW_ZAD_ERR, bl.tekst[i]);
     if (bl.wszystkie > bl.n) powiadom(POW_ALARM, L_ZAD_MORE, bl.wszystkie - bl.n);
     wstawione = zadania_uruchom(z, n, &pominiete);
+    for (i = 0; i < n; i++)     /* literowka w nazwie zadania reguly */
+        if (z[i].typ == ZAD_REGULA && !reguly_zadanie_istnieje(z[i].p.regula.zadanie))
+            powiadom(POW_ALARM, L_POW_REG_NO_TASK, z[i].nazwa, z[i].p.regula.zadanie);
     powiadom(bl.wszystkie > 0 ? POW_ALARM : POW_INFO, L_POW_ZAD_OK, wstawione, pominiete,
              bl.wszystkie);
     return wstawione;

@@ -6,6 +6,8 @@
 #include "dek_budz.h"
 #include "sensor_sim.h"
 #include "mqtt_pub.h"
+#include "reguly.h"
+#include "powiadom.h"
 #include "zadania.h"
 #include "zad_dialog.h"
 #include "tv_menu.h"
@@ -381,6 +383,86 @@ static void test_mqtt(void)
     CHECK(c != NULL && strcmp(c->zrodlo, "Temp hala") == 0 && c->qos == 1);
 }
 
+static struct agenda *agenda_nazwa(const char *n)
+{
+    int i;
+    for (i = 1; i <= AgendaMax; i++)
+        if (SysA[i] != NULL && SysA[i]->number_of_calls != 0 && SysA[i]->name != NULL &&
+            strcmp(SysA[i]->name, n) == 0) return SysA[i];
+    return NULL;
+}
+
+static int ostatnie_zawiera(const char *t)
+{
+    const struct pow_zdarzenie *e = powiadom_zdarzenie(0);
+    return e != NULL && strstr(e->tekst, t) != NULL;
+}
+
+static void test_reguly(void)
+{
+    struct zadanie_def spr;
+    struct agenda *A;
+    unsigned nr;
+    int pom;
+    const char *json =
+        "{\"wersja\": 1, \"zadania\": ["
+        " {\"typ\": \"czujnik\", \"nazwa\": \"Hala R\"},"
+        " {\"typ\": \"regula\", \"nazwa\": \"Za goraco\", \"zadanie\": \"Hala R\","
+        "  \"warunek\": \">\", \"prog\": 28.5},"
+        " {\"typ\": \"regula\", \"nazwa\": \"Stop\", \"zadanie\": \"Hala R\","
+        "  \"warunek\": \"<=\", \"prog\": -5, \"akcja\": \"zatrzymaj\"},"
+        " {\"typ\": \"regula\", \"nazwa\": \"Za goraco\", \"zadanie\": \"Hala R\","
+        "  \"warunek\": \">\", \"prog\": 1},"
+        " {\"typ\": \"regula\", \"nazwa\": \"Zla\", \"zadanie\": \"Hala R\","
+        "  \"warunek\": \"=\", \"akcja\": \"wyslij\"}"
+        "]}";
+
+    CHECK(reguly_warunek('>', 2, 1) && !reguly_warunek('>', 1, 1) && reguly_warunek('g', 1, 1));
+    CHECK(reguly_warunek('<', 0, 1) && reguly_warunek('l', 1, 1) && !reguly_warunek('l', 2, 1));
+
+    reguly_wyczysc();
+    CHECK(zadania_parsuj(json, z, ZAD_MAX, &bl) == 4);
+    CHECK(z[1].typ == ZAD_REGULA && z[1].p.regula.op == '>' && z[1].p.regula.akcja == 'p');
+    CHECK(z[1].p.regula.prog == 28.5f && strcmp(z[1].p.regula.zadanie, "Hala R") == 0);
+    CHECK(z[2].p.regula.op == 'l' && z[2].p.regula.akcja == 'z');
+    CHECK(jest_blad("zadania[4].warunek") && jest_blad("zadania[4].akcja") &&
+          jest_blad("zadania[4].prog"));
+
+    CHECK(zadania_sprawdz_def(&z[2], &spr, &bl) == 1);       /* zapis i odczyt */
+    CHECK(spr.p.regula.op == 'l' && spr.p.regula.akcja == 'z' && spr.p.regula.prog == -5.0f);
+
+    CHECK(zadania_uruchom(z, 4, &pom) == 3 && pom == 1);     /* druga "Za goraco" pominieta */
+    CHECK(reguly_liczba() == 2 && scheduler_po_sekundzie == reguly_ocen);
+    A = agenda_nazwa("Hala R");
+    CHECK(A != NULL);
+    if (A == NULL) return;
+
+    /* bez pomiaru: nic */
+    nr = powiadom_numer();
+    A->rt.value = 40.0f;
+    reguly_ocen();
+    CHECK(powiadom_numer() == nr);
+
+    /* przejscie przez prog: jedno zdarzenie, nie co sekunde */
+    A->rt.elapsed = 1.0f;
+    reguly_ocen();
+    CHECK(powiadom_numer() == nr + 1 && ostatnie_zawiera("Za goraco"));
+    reguly_ocen();
+    CHECK(powiadom_numer() == nr + 1);
+    A->rt.value = 20.0f;                                      /* powrot do normy */
+    reguly_ocen();
+    CHECK(powiadom_numer() == nr + 2 && powiadom_zdarzenie(0)->rodzaj == POW_INFO);
+
+    /* zatrzymaj: zadanie konczy sie */
+    A->rt.value = -5.0f;
+    reguly_ocen();
+    CHECK(A->number_of_calls == 0 && ostatnie_zawiera("Stop"));
+    reguly_ocen();                                            /* zadania juz nie ma */
+    CHECK(powiadom_numer() == nr + 3);
+    reguly_wyczysc();
+    CHECK(scheduler_po_sekundzie == NULL);
+}
+
 int main(void)
 {
     test_ustaw_home();
@@ -396,5 +478,6 @@ int main(void)
     test_dopisz();
     test_dialog_pola();
     test_mqtt();
+    test_reguly();
     return test_wynik("zadania");
 }
