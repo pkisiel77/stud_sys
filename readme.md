@@ -34,8 +34,8 @@ W praktyce system pozwala:
 
 Po starcie system pokazuje **ekran logowania** (`login.c`). Konta
 demonstracyjne (`konta.c`): `student` / `st` (operator, podpowiedziany - wystarczy
-wpisać hasło) i `admin` / `admin` (administrator). `Tab` przełącza pole,
-`Enter` loguje, `Esc` kończy pracę; po 3 nieudanych próbach system się zamyka.
+wpisać hasło) i `admin` / `admin` (administrator). `Tab` przechodzi po polach
+i przyciskach `OK`/`Anuluj` (`Shift+Tab` wstecz), `Enter` loguje, `Esc` kończy pracę; po 3 nieudanych próbach system się zamyka.
 Logowania i wylogowania trafiają do `/tmp/stud_sys.log`.
 
 Interfejs jest w stylu DOS-owych programów **Turbo Vision** (`tv.c`):
@@ -61,6 +61,8 @@ desktopu:
 - górny pasek z nazwą systemu, operatorem, datą i zegarem, pod nim pasek menu
   z rozwijanymi listami (`F10`, `Alt+litera`; System, Aplikacje, Widok, Pomoc),
   `F1` - okno z listą klawiszy,
+- numerowane okna (kafelki 1-4, panel aplikacji 5): `F6`, `Alt+1..5`, `Alt+F3` zamyka
+  kafelek, `Enter` na kafelku - jego akcja; `Esc` pyta o zakończenie pracy (`Tak`/`Nie`),
 - kafelki stanu odświeżane co sekundę: `BUDZIKI` (liczba i najbliższy budzik
   z odliczaniem), `HARMONOGRAM RT` (aktywne zadania, kolejka, alarmy),
   `CZUJNIK IoT` (wartość, alarm, wykres ostatnich pomiarów, progi), `SYSTEM` (operator, czas pracy, węzeł, pamięć; `W` wylogowuje),
@@ -302,7 +304,7 @@ sudo apt-get install libpaho-mqtt-dev
 - `desktop.c` - pulpit (ekran startowy): kafelki stanu i dialog aplikacji
 - `zadania.c` - zadania agendy z pliku JSON (parser cJSON w `third_party/cjson/`)
 - `tv.c` - wygląd w stylu Turbo Vision: pulpit, pasek informacyjny, pasek menu, pasek klawiszy, okna, dialogi, panel, przyciski
-- `tv_menu.c` - rozwijane menu (F10, Alt+litera, strzałki); `Alt+litera` przychodzi z `GET_char()` jako `SPEC` + kod skaningowy jak w DOS
+- `tv_menu.c` - rozwijane menu (F10, Alt+litera, strzałki) i dialogi z przyciskami (`tvd_pytanie()`, Tab); `Alt+litera` przychodzi z `GET_char()` jako `SPEC` + kod skaningowy jak w DOS
 - `sparkline.c` - historia pomiarów i wykres ASCII w kafelku czujnika
 - `powiadom.c` - dziennik zdarzeń systemu (powiadomienia na pulpicie)
 - `rtlog.c` - dziennik harmonogramu RT (zdarzenia agendy i kolejki)

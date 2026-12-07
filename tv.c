@@ -107,30 +107,43 @@ static void tv_wypelnij(int yp, int xp, int ym, int xm, unsigned int at)
     for (y = yp; y <= ym; y++) term_printf(y, xp, at, "%*s", xm - xp + 1, "");
 }
 
-/* Tytul "[ TEKST ]" (wielkie litery) z lewej strony gornej ramki;
-   nie zaslania numeru okna (kolumny xm-4..xm). */
-static void tv_tytul(int yp, int xp, int xm, const char *tytul, unsigned int at)
+/* Tytul "[ TEKST ]" (wielkie litery) od kolumny xp+3; konczy sie najdalej
+   w kolumnie xm-prawy (miejsce na numer okna i ikone zamkniecia). */
+static void tv_tytul(int yp, int xp, int xm, const char *tytul, unsigned int at, int prawy)
 {
     char buf[128];
-    int i, w = xm - xp + 1 - 10;
+    int i, w = (xm - prawy) - (xp + 3) + 1 - 4;     /* bez "[ " i " ]" */
     if (tytul == NULL || *tytul == '\0' || w < 1) return;
     while (*tytul == ' ') tytul++;
     for (i = 0; tytul[i] && i < (int)sizeof(buf) - 1 && i < w; i++)
         buf[i] = (unsigned char)tytul[i] < 0x80 ? (char)toupper((unsigned char)tytul[i]) : tytul[i];
+    if (tytul[i] != '\0' && tytul[i] != ' ') {     /* obciety: do ostatniego slowa */
+        int j = i;
+        while (j > 0 && buf[j - 1] != ' ') j--;
+        if (j > 0) i = j;
+    }
     while (i > 0 && buf[i - 1] == ' ') i--;
     buf[i] = '\0';
     term_printf(yp, xp + 3, at, "[ %s ]", buf);
 }
 
-static void tv_ramka(int yp, int xp, int ym, int xm, const char *tytul, int nr,
-                     unsigned int ramka, unsigned int at_tytul, unsigned int wnetrze)
+/* Ramka okna; zamknij != 0: ikona [■] (aktywne okno), nr > 0: numer. Oba
+   w prawej czesci gornej ramki: "[■]=1=" (tytul ich nie zaslania). */
+static void tv_ramka(int yp, int xp, int ym, int xm, const char *tytul, int nr, int zamknij,
+                     unsigned int ramka, unsigned int at_tytul, unsigned int wnetrze,
+                     unsigned int ikona)
 {
     tv_wypelnij(yp + 1, xp + 1, ym - 1, xm - 1, wnetrze);
     ramka_graficzna(yp, xp, ym, xm, ramka);
-    tv_tytul(yp, xp, xm, tytul, at_tytul);
+    tv_tytul(yp, xp, xm, tytul, at_tytul, zamknij ? 10 : (nr > 0 ? 5 : 2));
     if (nr > 0 && nr < 10 && xm - xp >= 12) {
         char c[2] = {(char)('0' + nr), 0};
         term_type(yp, xm - 3, c, 1, ramka);
+    }
+    if (zamknij && xm - xp >= 16) {
+        term_type(yp, xm - 8, "[", 1, ramka);
+        term_znak(yp, xm - 7, TZ_BLOCK, 1, ikona);
+        term_type(yp, xm - 6, "]", 1, ramka);
     }
     term_cien(yp, xp, ym, xm);
 }
@@ -138,18 +151,19 @@ static void tv_ramka(int yp, int xp, int ym, int xm, const char *tytul, int nr,
 void tv_okno(int yp, int xp, int ym, int xm, const char *tytul, int nr,
              int aktywne, unsigned int wnetrze)
 {
-    tv_ramka(yp, xp, ym, xm, tytul, nr, aktywne ? TV_WIN_FRAME : TV_WIN_PASSIVE,
-             TV_WIN_TITLE, wnetrze);
+    tv_ramka(yp, xp, ym, xm, tytul, nr, aktywne, aktywne ? TV_WIN_FRAME : TV_WIN_PASSIVE,
+             TV_WIN_TITLE, wnetrze, TV_WIN_ICON);
 }
 
 void tv_dialog(int yp, int xp, int ym, int xm, const char *tytul)
 {
-    tv_ramka(yp, xp, ym, xm, tytul, 0, TV_DLG_FRAME, TV_WIN_TITLE, TV_DLG);
+    tv_ramka(yp, xp, ym, xm, tytul, 0, 0, TV_DLG_FRAME, TV_WIN_TITLE, TV_DLG, TV_WIN_ICON);
 }
 
-void tv_panel(int yp, int xp, int ym, int xm, const char *tytul)
+void tv_panel(int yp, int xp, int ym, int xm, const char *tytul, int nr, int aktywne)
 {
-    tv_ramka(yp, xp, ym, xm, tytul, 0, TV_ACC_FRAME, TV_ACC_FRAME, TV_ACC);
+    tv_ramka(yp, xp, ym, xm, tytul, nr, aktywne, aktywne ? TV_ACC_FRAME : TV_ACC_PASSIVE,
+             TV_ACC_FRAME, TV_ACC, TV_ACC_ICON);
 }
 
 void tv_przycisk(int y, int x, int w, const char *etykieta, int fokus, int domyslny,

@@ -21,8 +21,10 @@ Najpierw **ekran logowania**. Konta demonstracyjne:
 | `admin`   | `admin` | administrator |
 
 Operator `student` jest wpisany od razu, a kursor stoi w polu hasła. `Tab`
-(albo strzałki) przełącza pole; pierwszy wpisany znak zastępuje podpowiedź.
-`Enter` w polu operatora przechodzi do hasła, w polu hasła loguje. Po błędnym
+(albo strzałka w dół) przechodzi kolejno: operator → hasło → `OK` → `Anuluj`,
+`Shift+Tab` (strzałka w górę) - wstecz; pierwszy wpisany znak zastępuje
+podpowiedź. `Enter` w polu operatora przechodzi do hasła, w polu hasła i na
+`OK` loguje, na `Anuluj` kończy pracę. Po błędnym
 haśle pojawia się komunikat z numerem próby; po 3 nieudanych próbach system
 kończy pracę. `Esc` kończy pracę od razu. Logowania i wylogowania są zapisywane
 w `/tmp/stud_sys.log`.
@@ -66,11 +68,27 @@ Po zalogowaniu widoczny jest **pulpit** - ekran główny systemu:
 - pod przyciskami opis zaznaczonej aplikacji, na dole pasek klawiszy.
 
 Na pulpicie: strzałki lub `Tab` - wybór przycisku, `Enter` - otwarcie, `1`-`3` (administrator `1`-`5`) -
-otwarcie od razu, `Esc` - zakończenie pracy. Po powrocie z aplikacji zaznaczenie
-zostaje na niej, więc `Enter` otwiera ją ponownie.
+otwarcie od razu, `Esc` - zakończenie pracy (dialog `Zakonczyc prace systemu?`
+z przyciskami `Tak`/`Nie`: `Tab` albo strzałki zmieniają przycisk, `Enter`
+wybiera, `T`/`N` od razu, `Esc` wraca na pulpit). Po powrocie z aplikacji
+zaznaczenie zostaje na niej, więc `Enter` otwiera ją ponownie.
+
+**Okna.** Kafelki i panel aplikacji to numerowane okna: `1` Budziki,
+`2` Harmonogram RT, `3` Czujnik IoT, `4` System, `5` Aplikacje (numer w prawym
+górnym rogu ramki). Aktywne okno ma jasną ramkę i ikonę `[■]`. `F6` /
+`Shift+F6` - następne / poprzednie okno, `Alt+1`..`Alt+5` - okno o numerze,
+`Alt+F3` - zamknięcie kafelka (panelu aplikacji nie da się zamknąć; zamknięte
+okna wracają przez `Alt+nr` albo menu `Okno` → `Pokaż wszystkie okna`).
+`Enter` na aktywnym kafelku wykonuje jego akcję: Budziki - nowy budzik,
+Harmonogram RT - dziennik RT, Czujnik IoT - włączenie/wyłączenie, System -
+wylogowanie. `Alt+F3` zamyka także okna aplikacji (jak `Esc`).
+
+![Aktywne okno 2 (Harmonogram RT) z ikoną zamknięcia](screenshots/okna.png)
+
+![Dialog końca pracy](screenshots/dialog_koniec.png)
 
 **Menu.** `F10` otwiera menu `System`, `Alt+litera` - menu z tą literą
-(`Alt+S` System, `Alt+A` Aplikacje, `Alt+W` Widok, `Alt+P` Pomoc). Strzałki
+(`Alt+S` System, `Alt+A` Aplikacje, `Alt+W` Widok, `Alt+O` Okno, `Alt+P` Pomoc). Strzałki
 lewo/prawo zmieniają menu, góra/dół - pozycję, `Enter` albo czerwona litera
 pozycji wybiera, `Esc` zamyka. Z prawej strony pozycji widać jej skrót na
 pulpicie.
@@ -80,6 +98,7 @@ pulpicie.
 | `System` | Nowy budzik (`N`), Czujnik IoT wł/wył (`S`), Wyloguj (`W`), Koniec pracy (`Esc`) |
 | `Aplikacje` | aplikacje z panelu `APLIKACJE` (`1`-`5`) |
 | `Widok` | Zdarzenia (`Z`), Dziennik RT (`H`), Odśwież (`R`) |
+| `Okno` | Następne (`F6`), Poprzednie (`Shift+F6`), Zamknij (`Alt+F3`), Pokaż wszystkie, okna 1-5 (`Alt+1`..`Alt+5`) |
 | `Pomoc` | Klawisze (`F1`), O programie |
 
 `F1` na pulpicie pokazuje okno z listą klawiszy.

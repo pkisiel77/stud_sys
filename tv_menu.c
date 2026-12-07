@@ -18,6 +18,11 @@ int tvm_alt_litera(int kod)
     return 0;
 }
 
+int tvm_alt_cyfra(int kod)
+{
+    return kod >= TVM_ALT_1 && kod < TVM_ALT_1 + 9 ? kod - TVM_ALT_1 + 1 : 0;
+}
+
 /* Klawisz tekstu: pierwszy znak po '~' (male litery); 0 - brak. */
 static int klawisz_tekstu(const char *s)
 {
@@ -84,7 +89,8 @@ int tvm_klawisz(const struct tvm_menu *m, int nm, struct tvm_stan *s, int spec, 
         case DOWN: przesun(mm, s, +1); return TVM_DALEJ;
         case Home: s->poz = pierwsza(mm); return TVM_DALEJ;
         case End:  s->poz = ostatnia(mm); return TVM_DALEJ;
-        case TVM_F10: return TVM_ANULUJ;
+        case TVM_F10:
+        case TVM_ALT_F3: return TVM_ANULUJ;
         default:
             i = tvm_menu_litery(m, nm, tvm_alt_litera(ch));
             if (i >= 0) tvm_otworz(m, nm, s, i);
@@ -187,5 +193,83 @@ int tvm_uruchom(const struct tvm_menu *m, int nm, int nr, void (*tlo)(void))
         else r = tvm_klawisz(m, nm, &s, 0, ch);
         if (r != TVM_DALEJ) return r;
         rysuj(m, nm, &s, tlo);
+    }
+}
+
+/* ---------------- dialog z przyciskami ------------------------------ */
+
+int tvd_klawisz(const char *const przyciski[], int n, int *fokus, int spec, int ch)
+{
+    int i;
+    if (n <= 0) return TVM_ANULUJ;
+    if (spec) {
+        switch (ch) {
+        case FFR: case DOWN:
+            *fokus = (*fokus + 1) % n; return TVM_DALEJ;
+        case LEFT: case UP: case TVM_SHIFT_TAB:
+            *fokus = (*fokus + n - 1) % n; return TVM_DALEJ;
+        case TVM_ALT_F3: return TVM_ANULUJ;
+        default: return TVM_DALEJ;
+        }
+    }
+    if (ch == Esc) return TVM_ANULUJ;
+    if (ch == TAB) { *fokus = (*fokus + 1) % n; return TVM_DALEJ; }
+    if (ch == CR || ch == NLCR) return *fokus;
+    ch = tolower((unsigned char)ch);
+    for (i = 0; i < n; i++)
+        if (klawisz_tekstu(przyciski[i]) == ch) { *fokus = i; return i; }
+    return TVM_DALEJ;
+}
+
+#define TVD_BTN_ODSTEP 2
+
+static void tvd_rysuj(const char *tytul, const char *const linie[], int nl,
+                      const char *const przyciski[], int nb, int fokus)
+{
+    int i, w = 0, bw = 0, razem, h, xp, yp, x;
+    for (i = 0; i < nl; i++)
+        if ((int)strlen(linie[i]) > w) w = (int)strlen(linie[i]);
+    for (i = 0; i < nb; i++)
+        if (tv_dl(przyciski[i]) + 4 > bw) bw = tv_dl(przyciski[i]) + 4;
+    razem = nb * bw + (nb - 1) * TVD_BTN_ODSTEP;
+    if (razem > w) w = razem;
+    if ((int)strlen(tytul) + 8 > w) w = (int)strlen(tytul) + 8;
+    w += 8;                                 /* ramka i marginesy */
+    if (w > MX_MAX - 4) w = MX_MAX - 4;
+    h = nl + 6;                             /* ramka, odstep, tekst, odstep, przyciski, cien */
+    xp = (MX_MAX - w) / 2;
+    yp = TV_Y0 + (MY_MAX - TV_Y0 - h) / 2;
+    if (yp < TV_Y0) yp = TV_Y0;
+    tv_dialog(yp, xp, yp + h - 1, xp + w - 1, tytul);
+    for (i = 0; i < nl; i++) tv_srodek(yp + 2 + i, xp + 2, w - 4, TV_DLG, linie[i]);
+    x = xp + (w - razem) / 2;
+    for (i = 0; i < nb; i++, x += bw + TVD_BTN_ODSTEP)
+        tv_przycisk(yp + 3 + nl, x, bw, przyciski[i], i == fokus, 0, TV_DLG);
+}
+
+int tvd_pytanie(const char *tytul, const char *const linie[], int nl,
+                const char *const przyciski[], int nb, int fokus, void (*tlo)(void))
+{
+    time_t ostatnio = time(NULL);
+    int ch, r, odswiez = 1;
+    if (nb <= 0) return TVM_ANULUJ;
+    if (fokus < 0 || fokus >= nb) fokus = 0;
+    for (;;) {
+        if (odswiez) {
+            if (tlo != NULL) tlo();
+            tvd_rysuj(tytul, linie, nl, przyciski, nb, fokus);
+            term_flush();
+            odswiez = 0;
+        }
+        ch = GET_char();
+        if (term_stop()) return TVM_ANULUJ;
+        if (ch < 0) {
+            if (time(NULL) != ostatnio) { ostatnio = time(NULL); odswiez = 1; }
+            continue;
+        }
+        if (ch == SPEC) r = tvd_klawisz(przyciski, nb, &fokus, 1, GET_char());
+        else r = tvd_klawisz(przyciski, nb, &fokus, 0, ch);
+        if (r != TVM_DALEJ) return r;
+        odswiez = 1;
     }
 }

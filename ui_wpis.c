@@ -4,6 +4,7 @@
 #include "core.h"
 #include "ui_wpis.h"
 #include "tv.h"
+#include "tv_menu.h"
 
 void ui_rysuj_okno(int yp, int xp, int ym, int xm, char *tytul,
                    char *wiersze[], int n, int sel, int dx)
@@ -48,6 +49,7 @@ int ui_klawisz_menu(int ch, int *sel, int count, ui_odswiez_fn odswiez)
         case FFR:  if (++(*sel) >= count) *sel = 0; break;
         case Home: *sel = 0; break;
         case End:  *sel = count - 1; break;
+        case TVM_ALT_F3: return -1;     /* zamkniecie okna jak Esc */
         default:   break;
         }
         if (odswiez != NULL) odswiez(1);

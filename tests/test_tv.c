@@ -76,11 +76,33 @@ static void test_menu_klawisze(void)
     CHECK(tvm_klawisz(menu, 2, &s, 1, TVM_F10) == TVM_ANULUJ);
 }
 
+static void test_dialog_klawisze(void)
+{
+    const char *const p[] = {"~T~ak", "~N~ie", "~A~nuluj"};
+    int f = 0;
+    CHECK(tvm_alt_cyfra(TVM_ALT_1) == 1);
+    CHECK(tvm_alt_cyfra(TVM_ALT_1 + 8) == 9);
+    CHECK(tvm_alt_cyfra(TVM_ALT_1 + 9) == 0);
+    CHECK(tvm_alt_cyfra(31) == 0);
+    CHECK(tvd_klawisz(p, 3, &f, 0, TAB) == TVM_DALEJ && f == 1);
+    CHECK(tvd_klawisz(p, 3, &f, 1, FFR) == TVM_DALEJ && f == 2);
+    CHECK(tvd_klawisz(p, 3, &f, 0, TAB) == TVM_DALEJ && f == 0);       /* zawija */
+    CHECK(tvd_klawisz(p, 3, &f, 1, TVM_SHIFT_TAB) == TVM_DALEJ && f == 2);
+    CHECK(tvd_klawisz(p, 3, &f, 1, LEFT) == TVM_DALEJ && f == 1);
+    CHECK(tvd_klawisz(p, 3, &f, 0, CR) == 1);
+    CHECK(tvd_klawisz(p, 3, &f, 0, 'a') == 2 && f == 2);
+    CHECK(tvd_klawisz(p, 3, &f, 0, 'T') == 0);
+    CHECK(tvd_klawisz(p, 3, &f, 0, 'x') == TVM_DALEJ);
+    CHECK(tvd_klawisz(p, 3, &f, 0, Esc) == TVM_ANULUJ);
+    CHECK(tvd_klawisz(p, 3, &f, 1, TVM_ALT_F3) == TVM_ANULUJ);
+}
+
 int main(void)
 {
     test_dl();
     test_status_ile();
     test_menu_alt();
     test_menu_klawisze();
+    test_dialog_klawisze();
     return test_wynik("test_tv");
 }
