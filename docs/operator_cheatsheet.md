@@ -13,8 +13,9 @@ Na starcie ekran logowania. Operator `student` jest podpowiedziany - wpisz hasł
 ## Pulpit (ekran startowy)
 
 Wygląd w stylu Turbo Vision. Kafelki: `BUDZIKI`, `HARMONOGRAM RT`,
-`CZUJNIK IoT`, `SYSTEM` (na żywo). Pasek menu: `N` budzik, `S` czujnik,
-`Z` zdarzenia, `H` historia RT, `W` wyloguj. Czerwony panel `APLIKACJE`:
+`CZUJNIK IoT`, `SYSTEM` (na żywo). Menu: `F10` albo `Alt+S`/`A`/`W`/`P`
+(System, Aplikacje, Widok, Pomoc), `F1` - klawisze. Skróty: `N` budzik,
+`S` czujnik, `Z` zdarzenia, `H` dziennik RT, `W` wyloguj. Czerwony panel `APLIKACJE`:
 
 - `1 Budzik`
 - `2 Demo IoT`

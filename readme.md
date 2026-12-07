@@ -59,7 +59,8 @@ Po zalogowaniu widać **pulpit** (`desktop.c`) - ekran główny w stylu
 desktopu:
 
 - górny pasek z nazwą systemu, operatorem, datą i zegarem, pod nim pasek menu
-  z klawiszami akcji (`N`, `S`, `Z`, `H`, `W`),
+  z rozwijanymi listami (`F10`, `Alt+litera`; System, Aplikacje, Widok, Pomoc),
+  `F1` - okno z listą klawiszy,
 - kafelki stanu odświeżane co sekundę: `BUDZIKI` (liczba i najbliższy budzik
   z odliczaniem), `HARMONOGRAM RT` (aktywne zadania, kolejka, alarmy),
   `CZUJNIK IoT` (wartość, alarm, wykres ostatnich pomiarów, progi), `SYSTEM` (operator, czas pracy, węzeł, pamięć; `W` wylogowuje),
@@ -238,7 +239,7 @@ Testy (`tests/`, uruchamiane przez `ctest`):
 - `scheduler`, `terminal` — harmonogram RT i warstwa terminala,
 - `test_budz`, `test_mqtt` — Budzik (czas alarmu, format odliczania, plik budzików) i konfiguracja MQTT; plik testu włącza testowany `.c`, więc sprawdza też funkcje `static`,
 - `test_wewy` — funkcje tekstowe silnika formularzy (podział na słowa, kontrola liczb i znaków),
-- `test_tv` — znaczniki klawiszy `~X~` i dopasowanie paska klawiszy do szerokości ekranu,
+- `test_tv` — znaczniki klawiszy `~X~`, dopasowanie paska klawiszy do szerokości ekranu i klawisze rozwijanego menu (`tv_menu.c`),
 - `test_zadania` — zadania z pliku JSON: parser, ścisła walidacja z miejscem błędu, locale z przecinkiem, wstawianie do agendy,
 - `zadania_sprawdz_*` — `stud_sys --sprawdz` na poprawnym przykładzie i na pliku z błędami (kod wyjścia, miejsca błędów),
 - `ui_smoke` — program uruchamiany w pseudoterminalu, ekran czytany przez `pyte`: menu, dodanie i usunięcie budzika, odliczanie, Stan systemu, wyjście `Esc`,
@@ -301,6 +302,7 @@ sudo apt-get install libpaho-mqtt-dev
 - `desktop.c` - pulpit (ekran startowy): kafelki stanu i dialog aplikacji
 - `zadania.c` - zadania agendy z pliku JSON (parser cJSON w `third_party/cjson/`)
 - `tv.c` - wygląd w stylu Turbo Vision: pulpit, pasek informacyjny, pasek menu, pasek klawiszy, okna, dialogi, panel, przyciski
+- `tv_menu.c` - rozwijane menu (F10, Alt+litera, strzałki); `Alt+litera` przychodzi z `GET_char()` jako `SPEC` + kod skaningowy jak w DOS
 - `sparkline.c` - historia pomiarów i wykres ASCII w kafelku czujnika
 - `powiadom.c` - dziennik zdarzeń systemu (powiadomienia na pulpicie)
 - `rtlog.c` - dziennik harmonogramu RT (zdarzenia agendy i kolejki)
