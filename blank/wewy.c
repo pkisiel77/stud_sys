@@ -214,6 +214,7 @@ int mscanf(char* stos, ...)
 {
     int l_danych, z0, x_pocz, dlm;
     char text[80], *monit, *form, *sl, f, def = 1, nl = 0;
+    char fmt_kopia[256];
     char** adres_danej;
     char *forms, *ksl, m0;
     signed char ff;
@@ -232,6 +233,11 @@ int mscanf(char* stos, ...)
             _va_arr[_i] = va_arg(_ap, char*);
         va_end(_ap);
     }
+    /* Format jest chwilowo zmieniany (EOS w miejscu '%'): praca na kopii,
+       bo literal napisu jest tylko do odczytu (issue #85). */
+    if (strlen(stos) >= sizeof(fmt_kopia)) return -1;
+    strcpy(fmt_kopia, stos);
+    stos = fmt_kopia;
     text[0] = EOS;
     l_danych = 0;
     monit = stos;
@@ -346,7 +352,7 @@ D:
         ff = 1;
         switch (f)
         {
-        case 's': przepisz(*adres_danej, sl, sizeof(sl));
+        case 's': strcpy(*adres_danej, sl);   /* jak w bscanf (issue #85) */
             break;
         case 'd':
             if (znaki_liczby(sl, 0) == 1) *((int*)(*adres_danej)) = atoi(sl);
@@ -468,6 +474,7 @@ int bscanf(char* text, unsigned int attrtx, char* stos, ...)
 {
     int l_danych, z0, x_pocz, dlm, ret;
     char *monit, *form, *sl, f, def = 1, nl = 0, ifmon = 1;
+    char fmt_kopia[256];
     char** adres_danej;
     char *forms, *ksl, m0;
     signed char ff;
@@ -486,6 +493,11 @@ int bscanf(char* text, unsigned int attrtx, char* stos, ...)
             _va_arr[_i] = va_arg(_ap, char*);
         va_end(_ap);
     }
+    /* Format jest chwilowo zmieniany (EOS w miejscu '%'): praca na kopii,
+       bo literal napisu jest tylko do odczytu (issue #85). */
+    if (strlen(stos) >= sizeof(fmt_kopia)) return -1;
+    strcpy(fmt_kopia, stos);
+    stos = fmt_kopia;
     l_danych = 0;
     z0 = strlen(text);
     if (z0 > MXR_MAX) text[MXR_MAX] = EOS;

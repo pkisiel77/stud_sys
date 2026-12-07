@@ -249,6 +249,7 @@ Testy (`tests/`, uruchamiane przez `ctest`):
 - `zadania_sprawdz_*` — `stud_sys --sprawdz` na poprawnym przykładzie i na pliku z błędami (kod wyjścia, miejsca błędów),
 - `ui_smoke` — program uruchamiany w pseudoterminalu, ekran czytany przez `pyte`: menu, dodanie i usunięcie budzika, odliczanie, Stan systemu, wyjście `Esc`,
 - `ui_tn` — pytanie `<t/n>?` silnika formularzy (`potwierdz_tn()`) w pseudoterminalu: tekst, obcięcie, odtworzenie tła, odpowiedzi `t`/`n`/`Esc`.
+- `ui_mscanf` — `mscanf()` silnika formularzy w pseudoterminalu: format jako literał napisu (bez zapisu do pamięci tylko do odczytu) i `%s` kopiowane w całości z `EOS`.
 
 Testy używają tymczasowego `HOME`, więc nie dotykają plików `~/.stud_sys_*`. Lokalnie `pyte` najprościej zainstalować w venv:
 
