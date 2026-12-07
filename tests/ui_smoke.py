@@ -104,10 +104,26 @@ class Program:
         os.write(self.fd, b"\x1b" + letter.encode())  # Esc i litera naraz
         self.pump(settle)
 
+    def seen(self, needle, timeout):
+        end = time.time() + timeout
+        while time.time() < end:
+            if needle in self.text():
+                return True
+            self.pump(0.1)
+        return False
+
+    def quit_dialog(self):
+        """Esc na pulpicie az do dialogu potwierdzenia. Baner nowego
+        zdarzenia (np. alarm czujnika) zjada pierwszy Esc - wtedy kolejny."""
+        for _ in range(3):
+            self.key("ESC")
+            if self.seen(TXT_CUR["koniec"], 1.5):
+                return
+        fail(f"nie pojawilo sie na ekranie: {TXT_CUR['koniec']!r}", self)
+
     def quit(self):
-        """Esc na pulpicie: dialog potwierdzenia, Enter - Tak."""
-        self.key("ESC")
-        self.wait_for(TXT_CUR["koniec"])
+        """Koniec pracy: dialog potwierdzenia, Enter - Tak."""
+        self.quit_dialog()
         self.key("ENTER")
 
     def type(self, text):
@@ -319,8 +335,7 @@ def main():
         prog.type(t["m_wszystkie"])
         prog.wait_for(t["kafel_budz"])
         # Esc: dialog Tak/Nie - Tab na Nie, Enter zostaje na pulpicie
-        prog.key("ESC")
-        prog.wait_for(t["koniec"])
+        prog.quit_dialog()
         prog.key("TAB")
         prog.key("ENTER")
         prog.wait_gone(t["koniec"])
