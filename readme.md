@@ -236,6 +236,7 @@ Dostępne opcje:
 - `-DSTUDSYS_MQTT=ON` — wymaga biblioteki Eclipse Paho MQTT C,
 - `-DBUILD_TESTING=OFF` — pomija budowanie testów,
 - `-DSTUDSYS_UI_TESTS=AUTO|ON|OFF` — smoke test UI (domyślnie `AUTO`: uruchamiany, gdy jest Python 3 z pakietem `pyte`; `ON` wymaga go, jak w CI).
+- `-DSTUDSYS_TS_GUARD=ON|OFF` — odczekanie 1 s na końcu builda. Domyślnie włączone, gdy generator Makefiles używa GNU Make 3.x (systemowy `make` na macOS). Taki make porównuje czasy plików z dokładnością do sekundy, więc nagłówek zmieniony w tej samej sekundzie, w której skończył się build, nie wymuszał przebudowy. Generator Ninja (`cmake -G Ninja`) i GNU Make 4.x nie potrzebują tej przerwy. Ręczny `makefile` robi to samo po linkowaniu.
 
 Plik wykonywalny powstaje jako `build/stud_sys`.
 

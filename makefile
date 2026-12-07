@@ -104,12 +104,19 @@ $(shell mkdir -p $(OBJDIR)/blank $(OBJDIR)/opcjesys)
 # Zaleznosci od naglowkow generuje kompilator (-MMD -MP -> pliki .d)
 DEPFLAGS = -MMD -MP
 
+# GNU Make 3.x (systemowy na macOS) porownuje czasy plikow z dokladnoscia
+# do 1 s: naglowek zmieniony w tej samej sekundzie, w ktorej skonczyl sie
+# build, nie wymusza przebudowy (issue #86). Po linkowaniu czekamy wiec
+# 1 s, zeby kazda pozniejsza zmiana byla nowsza od obiektow.
+TS_GUARD := $(if $(filter 3.%,$(MAKE_VERSION)),sleep 1,true)
+
 .PHONY: all clean test docs-pdf
 
 all: $(TARGET)
 
 $(TARGET): $(OBJS)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
+	@$(TS_GUARD)
 	@echo "Build complete: $(TARGET)"
 	@echo "Run with: ./$(TARGET)"
 
@@ -145,6 +152,7 @@ $(TEST_OBJDIR)/test_scheduler.o: tests/test_scheduler.c
 
 $(TEST_SCHEDULER_TARGET): $(TEST_CORE_OBJ) $(TEST_APP_OBJS) $(TEST_OBJDIR)/test_scheduler.o
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
+	@$(TS_GUARD)
 
 $(TEST_OBJDIR)/test_terminal.o: tests/test_terminal.c
 	@mkdir -p $(dir $@)
@@ -152,6 +160,7 @@ $(TEST_OBJDIR)/test_terminal.o: tests/test_terminal.c
 
 $(TEST_TERMINAL_TARGET): $(TEST_CORE_OBJ) $(TEST_APP_OBJS) $(TEST_OBJDIR)/test_terminal.o
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
+	@$(TS_GUARD)
 
 test: $(TEST_SCHEDULER_TARGET) $(TEST_TERMINAL_TARGET)
 	$(TEST_SCHEDULER_TARGET)
