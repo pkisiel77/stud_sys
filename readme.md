@@ -116,11 +116,13 @@ kolejkę i alarmy, a niżej czytelną tabelę. Nawigacja jest zawsze opisana w
 dolnym pasku; `Esc` wraca bezpośrednio na pulpit.
 
 Zadania można też opisać w pliku JSON (`~/.stud_sys_zadania.json` albo
-`./stud_sys --zadania examples/zadania.json`): budziki i symulowane czujniki
+`./stud_sys --zadania examples/zadania.json`): budziki, symulowane czujniki i publikacja MQTT
 z parametrami i harmonogramem są wstawiane do agendy przy starcie.
 `./stud_sys --sprawdz plik.json` sprawdza plik bez uruchamiania systemu
 (kod wyjścia 0/1). Na pulpicie `J` otwiera builder **Nowe zadanie**, który
-dopisuje zadanie do pliku i od razu je uruchamia. Format:
+dopisuje zadanie do pliku i od razu je uruchamia. W tym pliku aplikacja Budzik
+zapisuje też swoje budziki (stary `~/.stud_sys_budz.dat` jest przenoszony przy
+pierwszym starcie). Format:
 [`docs/zadania_json.md`](docs/zadania_json.md).
 
 Gotowy scenariusz uruchomienia symulowanego czujnika opisano w
@@ -240,7 +242,7 @@ Plik wykonywalny powstaje jako `build/stud_sys`.
 Testy (`tests/`, uruchamiane przez `ctest`):
 
 - `scheduler`, `terminal` — harmonogram RT i warstwa terminala,
-- `test_budz`, `test_mqtt` — Budzik (czas alarmu, format odliczania, plik budzików) i konfiguracja MQTT; plik testu włącza testowany `.c`, więc sprawdza też funkcje `static`,
+- `test_budz`, `test_mqtt` — Budzik (czas alarmu, format odliczania, zapis budzików do JSON i migracja starego `.dat`) i konfiguracja MQTT; plik testu włącza testowany `.c`, więc sprawdza też funkcje `static`,
 - `test_wewy` — funkcje tekstowe silnika formularzy (podział na słowa, kontrola liczb i znaków),
 - `test_tv` — znaczniki klawiszy `~X~`, dopasowanie paska klawiszy do szerokości ekranu i klawisze rozwijanego menu (`tv_menu.c`),
 - `test_zadania` — zadania z pliku JSON: parser, ścisła walidacja z miejscem błędu, locale z przecinkiem, wstawianie do agendy,

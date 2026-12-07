@@ -183,7 +183,10 @@ a `Co ile` - o odstęp monitów i o wyprzedzenie.
 4. Wybierz `>>> Wpisz do agendy <<<`.
 5. Na liście obserwuj odliczanie do pierwszego monitu.
 
-Budzik jest zapisywany w pliku `~/.stud_sys_budz.dat` i wraca po ponownym uruchomieniu programu.
+Budzik jest zapisywany w pliku zadań `~/.stud_sys_zadania.json` (albo w pliku
+podanym w `--zadania`) i wraca po ponownym uruchomieniu programu. Budziki ze
+starego pliku `~/.stud_sys_budz.dat` są przy pierwszym starcie przenoszone do
+pliku zadań (opis: [zadania_json.md](zadania_json.md)).
 
 ### Edycja i usuwanie
 

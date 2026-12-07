@@ -16,6 +16,7 @@ struct mqtt_cfg {
     int  qos;                     /* jakosc uslug: 0/1/2              */
     int  node_id;                 /* identyfikator wezla (NODE_NO)    */
     int  interval;                /* interwal publikacji [s]           */
+    char zrodlo[24];              /* tylko to zadanie ("" - wszystkie)*/
     /* stan biezacy - nie jest zapisywany */
     int  connected;               /* 1 = polaczony                     */
     int  pub_count;               /* liczba opublikowanych komunikatow */
@@ -32,5 +33,15 @@ void  wpis_mqtt(int ob_pocz, int ob_konc, char *D,
 int   dec_mqtt(int decyzja, int kod_decyzji, int nr_dec,
                int kod_uslugi, int np, int *nr_rekordu);
 void  mqtt_auto_start(void);
+
+/* Konfiguracja domyslna (localhost:1883, temat "stud_sys", co 30 s). */
+void  mqtt_cfg_domyslna(struct mqtt_cfg *cfg);
+/* Czy w agendzie jest juz zadanie publikacji MQTT (jedno na proces). */
+int   mqtt_w_agendzie(void);
+/* Zadanie publikacji MQTT w agendzie (np. z pliku zadan): polaczenie
+   nawiazuje modul RT przy pierwszym wywolaniu (i ponawia po bledzie).
+   nazwa - nazwa zadania w dzienniku. Zwraca pozycje w agendzie albo -1. */
+int   mqtt_wstaw(const struct mqtt_cfg *cfg, const char *nazwa, char tryb, int wywolan,
+                 int priorytet, int opoznienie);
 
 #endif /* MQTT_PUB_H */

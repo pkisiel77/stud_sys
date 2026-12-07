@@ -22,8 +22,14 @@ struct budzik
  };
 
 void ustaw_czas_budzika(struct agenda *A, struct budzik *B);
-void budz_wczytaj_z_pliku(void);
+/* Zapis budzikow z agendy do pliku zadan sesji (zadania_plik_sesji()):
+   zadania typu "budzik" w pliku sa zastepowane biezacymi. */
 void budz_zapisz_do_pliku(void);
+/* Jednorazowa migracja starego pliku ~/.stud_sys_budz.dat do pliku zadan
+   json: budziki, ktorych tam nie ma, sa dopisywane, a stary plik dostaje
+   nazwe .stud_sys_budz.dat.migrated. Zwraca liczbe dopisanych budzikow,
+   0 - brak starego pliku, -1 - blad (stary plik zostaje). */
+int budz_migruj_dat(const char *json);
 /* Formularz nowego budzika otwarty spoza aplikacji (np. z pulpitu); tlo()
    rysuje ekran pod formularzem (bez term_flush). 1 - zapisano, 0 - anulowano. */
 int budz_nowy_na_tle(void (*tlo)(void));

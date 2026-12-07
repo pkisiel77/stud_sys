@@ -1,8 +1,9 @@
 # Zadania z pliku JSON
 
 Plik JSON opisuje zadania, które system wstawia do agendy RT przy starcie.
-Kod usług zostaje w C (`budz.c`, `sensor_sim.c`), a plik mówi tylko, **które
-zadania uruchomić i z jakimi parametrami**.
+Kod usług zostaje w C (`budz.c`, `sensor_sim.c`, `mqtt_pub.c`), a plik mówi
+tylko, **które zadania uruchomić i z jakimi parametrami**. W tym samym pliku
+aplikacja Budzik zapisuje swoje budziki.
 
 ## Gdzie jest plik
 
@@ -85,9 +86,19 @@ Korzeń: obiekt z polami `wersja` (zawsze `1`) i `zadania` (tablica, najwyżej
 
 Czas wywołań budzika liczy sam moduł (jak w formularzu), więc budzik nie ma
 bloku `harmonogram`. Budzik o tej samej nazwie i godzinie, który już jest
-w agendzie (np. zapisany w `~/.stud_sys_budz.dat`), nie jest dodawany drugi
-raz. Usunięty w aplikacji budzik z pliku JSON wróci przy następnym starcie -
-trzeba go usunąć także z pliku.
+w agendzie, nie jest dodawany drugi raz.
+
+Aplikacja Budzik zapisuje budziki w pliku zadań sesji (domyślny albo
+`--zadania`): po dodaniu, zmianie lub usunięciu budzika poprawne zadania
+`budzik` w pliku są zastępowane budzikami z agendy. Pozostałe zadania i
+budziki z błędem (do poprawienia) zostają bez zmian.
+
+**Migracja starego pliku.** Budziki były wcześniej zapisywane binarnie
+w `~/.stud_sys_budz.dat`. Przy pierwszym starcie z nową wersją system
+dopisuje je do pliku zadań (bez dubli: budzik o tej samej nazwie i godzinie
+jest pomijany), a stary plik dostaje nazwę `~/.stud_sys_budz.dat.migrated`
+(kopia, nie jest już wczytywana). Wynik trafia do dziennika zdarzeń.
+Uszkodzonego starego pliku system nie rusza - zgłasza błąd.
 
 ### `czujnik`
 
@@ -103,6 +114,35 @@ Symulowany czujnik IoT (jak `Demo IoT`).
 | `progi` | nie | `[min, max]`, min < max - poza nimi alarm | `[12, 28]` |
 | `harmonogram` | nie | patrz niżej | stały, co 1 s |
 
+### `mqtt`
+
+Publikacja wartości zadań do brokera MQTT (jak formularz `Publikacja MQTT`).
+Wymaga kompilacji z Paho (`-DSTUDSYS_MQTT=ON` / `make MQTT=1`); bez niej
+zadanie trafia do agendy, ale dziennik zdarzeń ostrzega, że MQTT jest
+niedostępne.
+
+| Pole | Wymagane | Wartość | Domyślnie |
+|---|---|---|---|
+| `nazwa` | tak | tekst 1-23 znaki | |
+| `broker` | nie | host albo IP, 1-127 znaków | `localhost` |
+| `port` | nie | 1-65535 | 1883 |
+| `topic` | nie | temat bazowy, 1-63 znaki, bez `+` i `#` | `stud_sys` |
+| `qos` | nie | 0-2 | 0 |
+| `zrodlo` | nie | nazwa zadania, którego wartości publikować | wszystkie zadania |
+| `harmonogram` | nie | patrz niżej | stały, co 30 s |
+
+Komunikaty idą na temat `<topic>/<węzeł>/<nazwa zadania>` (JSON z wartością,
+min/max i alarmem). Proces ma jedno połączenie MQTT, więc w agendzie jest
+najwyżej jedno zadanie `mqtt`: kolejne jest pomijane (liczy się jako „już
+były”), a zadanie z pliku ma pierwszeństwo przed konfiguracją
+`~/.stud_sys_mqtt.cfg`. Logowanie do brokera (użytkownik, hasło) ustawia
+się w formularzu MQTT.
+
+```json
+{"typ": "mqtt", "nazwa": "Do brokera", "broker": "localhost",
+ "topic": "stud_sys", "zrodlo": "Temp hala", "harmonogram": {"interwal_s": 10}}
+```
+
 ### `harmonogram`
 
 Pola rekordu agendy (`struct agenda`).
@@ -110,7 +150,7 @@ Pola rekordu agendy (`struct agenda`).
 | Pole | Wartość | Domyślnie |
 |---|---|---|
 | `tryb` | `staly` (bez końca), `seria` (`wywolan` razy), `jednorazowe` | `staly` |
-| `interwal_s` | 1-86400 - okres wywołań | 1 |
+| `interwal_s` | 1-86400 - okres wywołań | 1 (`mqtt`: 30) |
 | `wywolan` | 1-1000000 - **tylko i obowiązkowo** dla `seria` | |
 | `priorytet` | 1-255 | 100 |
 | `opoznienie_s` | 0-86400 - do pierwszego wywołania | 0 |
@@ -132,7 +172,10 @@ z kropką (`0.25`) niezależnie od ustawień regionalnych systemu.
 - `zad_dialog.c` / `zad_dialog.h` - builder: dialog „Nowe zadanie” (logika pól
   `zd_klawisz()`, `zd_do_def()` bez rysowania - testy w `tests/test_zadania.c`),
 - `zadania.c` - zapis: `zadania_sprawdz_def()` (walidacja zadania przez JSON),
-  `zadania_dopisz()` (dopisanie do pliku), `zadania_plik_sesji()`,
+  `zadania_dopisz()` (dopisanie do pliku), `zadania_zapisz_budziki()`
+  (budziki aplikacji Budzik), `zadania_plik_sesji()`,
+- `budz.c` - `budz_zapisz_do_pliku()` i migracja `budz_migruj_dat()`,
+- `mqtt_pub.c` - `mqtt_wstaw()` (zadanie `mqtt` w agendzie, filtr `zrodlo`),
 - `zadania.c` / `zadania.h` - parser (`zadania_parsuj()`, `zadania_wczytaj()`),
   wstawianie do agendy (`zadania_uruchom()`) i start systemu (`zadania_start()`),
 - parser JSON: [cJSON](https://github.com/DaveGamble/cJSON) 1.7.18 w

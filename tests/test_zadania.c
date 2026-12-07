@@ -5,6 +5,7 @@
 #include "scheduler.h"
 #include "dek_budz.h"
 #include "sensor_sim.h"
+#include "mqtt_pub.h"
 #include "zadania.h"
 #include "zad_dialog.h"
 #include "tv_menu.h"
@@ -208,7 +209,7 @@ static void test_uruchom(void)
     }
     CHECK(budz == 1 && czuj == 1);
 
-    /* drugi raz: ten sam budzik juz jest (np. z ~/.stud_sys_budz.dat) */
+    /* drugi raz: ten sam budzik juz jest (np. dodany wczesniej w aplikacji) */
     CHECK(zadania_uruchom(z, n, &pominiete) == 1);
     CHECK(pominiete == 1);
 }
@@ -336,6 +337,50 @@ static void test_dialog_pola(void)
     CHECK(zd_klawisz(&st, 0, Esc) == ZD_ANULUJ);
 }
 
+static void test_mqtt(void)
+{
+    struct zadanie_def spr;
+    const struct mqtt_cfg *c = NULL;
+    int i, pom;
+    const char *json =
+        "{\"wersja\": 1, \"zadania\": ["
+        " {\"typ\": \"mqtt\", \"nazwa\": \"Do brokera\", \"broker\": \"10.0.0.5\","
+        "  \"port\": 8883, \"topic\": \"hala/1\", \"qos\": 1, \"zrodlo\": \"Temp hala\","
+        "  \"harmonogram\": {\"interwal_s\": 5}},"
+        " {\"typ\": \"mqtt\", \"nazwa\": \"Domyslne\"},"
+        " {\"typ\": \"mqtt\", \"nazwa\": \"Zly\", \"topic\": \"a/#\", \"port\": 0, \"x\": 1}"
+        "]}";
+    CHECK(zadania_parsuj(json, z, ZAD_MAX, &bl) == 2);
+    CHECK(z[0].typ == ZAD_MQTT && strcmp(z[0].p.mqtt.broker, "10.0.0.5") == 0);
+    CHECK(z[0].p.mqtt.port == 8883 && z[0].p.mqtt.qos == 1 && z[0].h.interwal == 5);
+    CHECK(strcmp(z[0].p.mqtt.zrodlo, "Temp hala") == 0);
+    CHECK(strcmp(z[1].p.mqtt.broker, "localhost") == 0 && z[1].p.mqtt.port == 1883);
+    CHECK(strcmp(z[1].p.mqtt.topic, "stud_sys") == 0 && z[1].p.mqtt.zrodlo[0] == '\0');
+    CHECK(z[1].h.interwal == 30 && z[1].h.tryb == 'p');      /* domyslnie co 30 s */
+    CHECK(bl.wszystkie == 3);
+    CHECK(jest_blad("zadania[2].topic") && jest_blad("zadania[2].port") &&
+          jest_blad("zadania[2].x"));
+
+    /* zapis i ponowne sprawdzenie daje to samo */
+    CHECK(zadania_sprawdz_def(&z[0], &spr, &bl) == 1);
+    CHECK(strcmp(spr.p.mqtt.topic, "hala/1") == 0 && strcmp(spr.p.mqtt.zrodlo, "Temp hala") == 0);
+    CHECK(spr.p.mqtt.qos == 1 && spr.h.interwal == 5);
+
+    /* do agendy: jedno zadanie mqtt, drugie pominiete (jedno polaczenie) */
+    CHECK(!mqtt_w_agendzie());
+    CHECK(zadania_uruchom(z, 2, &pom) == 1 && pom == 1);
+    CHECK(mqtt_w_agendzie());
+    for (i = 1; i <= AgendaMax; i++)
+        if (SysA[i] != NULL && (SysA[i]->S)->decyzje == dec_mqtt) {
+            c = (const struct mqtt_cfg *)SysA[i]->data;
+            CHECK(strcmp(SysA[i]->name, "Do brokera") == 0);
+            CHECK(SysA[i]->Interval == 5 && SysA[i]->mode == 'p');
+            SysA[i]->number_of_calls = 0;       /* sprzatanie dla kolejnych testow */
+        }
+    CHECK(c != NULL && strcmp(c->broker, "10.0.0.5") == 0 && c->port == 8883);
+    CHECK(c != NULL && strcmp(c->zrodlo, "Temp hala") == 0 && c->qos == 1);
+}
+
 int main(void)
 {
     test_ustaw_home();
@@ -350,5 +395,6 @@ int main(void)
     test_uruchom();
     test_dopisz();
     test_dialog_pola();
+    test_mqtt();
     return test_wynik("zadania");
 }

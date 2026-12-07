@@ -4,6 +4,7 @@
 #include "scheduler.h"
 #include "core.h"
 #include "ui_wpis.h"
+#include "powiadom.h"
 
 #ifdef _MQTT_
 #include <MQTTClient.h>
@@ -75,7 +76,7 @@ static void mqtt_wczytaj_konfig(struct mqtt_cfg *cfg)
     fclose(fp);
 }
 
-static void mqtt_ustaw_domyslne(struct mqtt_cfg *cfg)
+void mqtt_cfg_domyslna(struct mqtt_cfg *cfg)
 {
     snprintf(cfg->broker,    sizeof(cfg->broker),    "localhost");
     cfg->port    = 1883;
@@ -86,6 +87,7 @@ static void mqtt_ustaw_domyslne(struct mqtt_cfg *cfg)
     cfg->qos      = 0;
     cfg->node_id  = (int)NODE_NO;
     cfg->interval = 30;
+    cfg->zrodlo[0]  = 0;
     cfg->connected  = 0;
     cfg->pub_count  = 0;
     cfg->err_count  = 0;
@@ -181,6 +183,8 @@ static void mqtt_publikuj_wszystkie(struct mqtt_cfg *cfg)
         if (A == NULL || A->number_of_calls == 0) continue;
         if ((A->S)->main_modul == NULL) continue;
         if ((A->S)->decyzje == dec_mqtt) continue; /* pominac siebie */
+        if (cfg->zrodlo[0] && strcmp(A->name ? A->name : (A->S)->name, cfg->zrodlo) != 0)
+            continue;                              /* tylko wybrane zadanie */
 
         name_to_slug(A->name ? A->name : (A->S)->name, slug, sizeof(slug));
         snprintf(topic, sizeof(topic), "%s/%d/%s",
@@ -319,7 +323,7 @@ int mqtt_blankiet(int nr_rekordu, int ob_pocz, int ob_konc,
     (void)kod_uslugi; (void)adres_rek0_uslugi;
 
     /* Zaladuj konfiguracje (domyslna + z pliku) */
-    mqtt_ustaw_domyslne(&cfg);
+    mqtt_cfg_domyslna(&cfg);
     mqtt_wczytaj_konfig(&cfg);
 #ifdef _MQTT_
     cfg.connected = (mqtt_client != NULL) ? 1 : 0;
@@ -368,8 +372,11 @@ int mqtt_blankiet(int nr_rekordu, int ob_pocz, int ob_konc,
                         struct agenda *A = SysA[i];
                         if (A == NULL) continue;
                         if ((A->S)->decyzje != dec_mqtt) continue;
-                        /* juz istnieje — zaktualizuj interwal i cfg */
+                        /* juz istnieje — zaktualizuj interwal i cfg
+                           (zrodlo z pliku zadan zostaje) */
                         A->Interval = cfg.interval;
+                        snprintf(cfg.zrodlo, sizeof(cfg.zrodlo), "%s",
+                                 ((struct mqtt_cfg *)(A->data))->zrodlo);
                         *(struct mqtt_cfg *)(A->data) = cfg;
                         found = 1; break;
                     }
@@ -469,12 +476,15 @@ void mqtt_auto_start(void)
     struct agenda  *A;
     FILE *fp;
 
+    /* zadanie mqtt z pliku zadan ma pierwszenstwo (jedno polaczenie) */
+    if (mqtt_w_agendzie()) return;
+
     /* Sprawdz czy plik konfiguracji istnieje */
     fp = fopen(mqtt_sciezka(), "r");
     if (fp == NULL) return;
     fclose(fp);
 
-    mqtt_ustaw_domyslne(&cfg);
+    mqtt_cfg_domyslna(&cfg);
     mqtt_wczytaj_konfig(&cfg);
 
     /* Proba polaczenia */
@@ -491,4 +501,44 @@ void mqtt_auto_start(void)
     *(struct mqtt_cfg *)(A->data) = cfg;
     insert_to_agenda(A);
     free_agenda_mem(A);
+}
+
+int mqtt_w_agendzie(void)
+{
+    int i;
+    for (i = 1; i <= AgendaMax; i++) {
+        struct agenda *A = SysA[i];
+        if (A != NULL && A->number_of_calls != 0 && (A->S)->decyzje == dec_mqtt) return 1;
+    }
+    return 0;
+}
+
+int mqtt_wstaw(const struct mqtt_cfg *cfg, const char *nazwa, char tryb, int wywolan,
+               int priorytet, int opoznienie)
+{
+    struct agenda *A = service_default(dec_mqtt);
+    char *n;
+    int poz;
+    if (A == NULL) return -1;
+    A->mode            = tryb;
+    A->number_of_calls = wywolan;
+    A->Interval        = cfg->interval;
+    A->delay           = (float)opoznienie;
+    A->prior           = priorytet;
+    A->cur_prior       = priorytet;
+    *(struct mqtt_cfg *)(A->data) = *cfg;
+    ((struct mqtt_cfg *)(A->data))->connected = 0;
+    snprintf(((struct mqtt_cfg *)(A->data))->client_id, MQTT_ID_LEN, "stud_sys_%d",
+             cfg->node_id);
+    if (nazwa != NULL && (n = (char *)malloc(strlen(nazwa) + 1)) != NULL) {
+        strcpy(n, nazwa);                   /* insert_to_agenda kopiuje nazwe */
+        if (A->name != A->S->name) free(A->name);
+        A->name = n;
+    }
+    poz = insert_to_agenda(A);
+    free_agenda_mem(A);
+#ifndef _MQTT_
+    powiadom(POW_ALARM, "%s", L_POW_MQTT_BRAK);
+#endif
+    return poz;
 }
