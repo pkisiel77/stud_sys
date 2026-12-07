@@ -6,6 +6,7 @@
 #include "core.h"
 #include "ui_wpis.h"
 #include "powiadom.h"
+#include "zadania.h"
 /* extern struct agenda *Agenda; */
 
 
@@ -142,75 +143,81 @@ static const char *budz_sciezka(void)
     return path;
 }
 
+/* Budziki z agendy w pliku zadan JSON (zadania.h): zapis po kazdej
+   zmianie w aplikacji, wiec usuniecie budzika tez trafia do pliku. */
 void budz_zapisz_do_pliku(void)
 {
-    FILE *fp;
-    int i, count = 0;
-    struct agenda *A;
-    struct budzik *B;
-    struct budz_rekord_pliku rec;
+    static struct zadanie_def z[ZAD_MAX];
+    struct zad_bledy bl;
+    int i, n = 0;
 
-    for (i = 1; i <= AgendaMax; i++) {
-        A = SysA[i];
-        if (A == NULL || A->number_of_calls == 0) continue;
-        if ((A->S)->decyzje == dec_budz) count++;
-    }
-
-    fp = fopen(budz_sciezka(), "wb");
-    if (fp == NULL) return;
-
-    fwrite(&count, sizeof(int), 1, fp);
-
-    for (i = 1; i <= AgendaMax; i++) {
-        A = SysA[i];
+    for (i = 1; i <= AgendaMax && n < ZAD_MAX; i++) {
+        struct agenda *A = SysA[i];
+        struct budzik *B;
         if (A == NULL || A->number_of_calls == 0) continue;
         if ((A->S)->decyzje != dec_budz) continue;
         B = (struct budzik *)(A->data);
-        memset(&rec, 0, sizeof(rec));
-        snprintf(rec.nazwa, sizeof(rec.nazwa), "%s", B->nazwa);
-        rec.godz     = B->godz;
-        rec.min      = B->min;
-        rec.co_ile   = B->co_ile;
-        rec.wyprzedz = B->wyprzedz;
-        rec.mode     = A->mode;
-        fwrite(&rec, sizeof(rec), 1, fp);
+        memset(&z[n], 0, sizeof(z[n]));
+        z[n].typ = ZAD_BUDZIK;
+        snprintf(z[n].nazwa, sizeof(z[n].nazwa), "%s", B->nazwa);
+        z[n].p.budzik.godz = B->godz;
+        z[n].p.budzik.min = B->min;
+        z[n].p.budzik.co_ile = B->co_ile;
+        z[n].p.budzik.wyprzedz = B->wyprzedz;
+        n++;
     }
-    fclose(fp);
+    if (zadania_zapisz_budziki(zadania_plik_sesji(), z, n, &bl) != 0)
+        powiadom(POW_ALARM, L_POW_BUDZ_SAVE_ERR, bl.n > 0 ? bl.tekst[0] : "?");
 }
 
-void budz_wczytaj_z_pliku(void)
+int budz_migruj_dat(const char *json)
 {
-    FILE *fp;
-    int count, i;
-    struct agenda *A;
-    struct budzik *B;
+    static struct zadanie_def jest[ZAD_MAX];
+    struct zad_bledy bl;
     struct budz_rekord_pliku rec;
+    char nowa[300];
+    int count, i, k, n_jest, dodane = 0, bledy = 0;
+    FILE *fp = fopen(budz_sciezka(), "rb");
 
-    fp = fopen(budz_sciezka(), "rb");
-    if (fp == NULL) return;
-
+    if (fp == NULL) return 0;
     if (fread(&count, sizeof(int), 1, fp) != 1 || count < 0 || count > 100) {
-        fclose(fp); return;
+        fclose(fp);
+        powiadom(POW_ALARM, L_POW_BUDZ_MIGR_BAD, budz_sciezka());
+        return -1;                          /* uszkodzony: zostaje do recznej oceny */
     }
-
+    n_jest = zadania_wczytaj(json, jest, ZAD_MAX, &bl);
+    if (n_jest < 0) n_jest = 0;             /* brak pliku JSON - zostanie utworzony */
     for (i = 0; i < count; i++) {
+        struct zadanie_def z;
+        int dubel = 0;
         if (fread(&rec, sizeof(rec), 1, fp) != 1) break;
-        A = service_default(dec_budz);
-        if (A == NULL) break;
-        B = (struct budzik *)(A->data);
-        memset(B, 0, sizeof(struct budzik));
-        snprintf(B->nazwa, sizeof(B->nazwa), "%s", rec.nazwa);
-        B->godz     = rec.godz;
-        B->min      = rec.min;
-        B->co_ile   = (rec.co_ile  > 0) ? rec.co_ile  : 2;
-        B->wyprzedz = (rec.wyprzedz > 0) ? rec.wyprzedz : 15;
-        A->mode = (rec.mode == 's' || rec.mode == 'p' || rec.mode == 't')
-                  ? rec.mode : 's';
-        ustaw_czas_budzika(A, B);
-        insert_to_agenda(A);
-        free_agenda_mem(A);
+        memset(&z, 0, sizeof(z));
+        z.typ = ZAD_BUDZIK;
+        rec.nazwa[sizeof(rec.nazwa) - 1] = '\0';
+        snprintf(z.nazwa, sizeof(z.nazwa), "%s", rec.nazwa);
+        z.p.budzik.godz = rec.godz;
+        z.p.budzik.min = rec.min;
+        z.p.budzik.co_ile = rec.co_ile > 0 ? rec.co_ile : 2;
+        z.p.budzik.wyprzedz = rec.wyprzedz > 0 ? rec.wyprzedz : 15;
+        for (k = 0; k < n_jest; k++)
+            if (jest[k].typ == ZAD_BUDZIK && jest[k].p.budzik.godz == z.p.budzik.godz &&
+                jest[k].p.budzik.min == z.p.budzik.min && strcmp(jest[k].nazwa, z.nazwa) == 0)
+                dubel = 1;
+        if (dubel) continue;
+        if (zadania_dopisz(json, &z, &bl) >= 0) {
+            dodane++;
+        } else {
+            bledy++;
+            powiadom(POW_ALARM, L_POW_ZAD_ERR, bl.n > 0 ? bl.tekst[0] : "?");
+        }
     }
     fclose(fp);
+    if (bledy > 0) return -1;               /* .dat zostaje: mozna poprawic i powtorzyc */
+    /* stary plik zostaje jako kopia, ale nie jest juz wczytywany */
+    snprintf(nowa, sizeof(nowa), "%s.migrated", budz_sciezka());
+    rename(budz_sciezka(), nowa);
+    powiadom(POW_INFO, L_POW_BUDZ_MIGR, dodane, json);
+    return dodane;
 }
 
 /* ================================================================ */

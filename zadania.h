@@ -10,7 +10,9 @@
  *   {"wersja": 1, "zadania": [
  *     {"typ": "budzik", "nazwa": "Kawa", "godzina": "10:30"},
  *     {"typ": "czujnik", "nazwa": "Temp hala", "progi": [12, 28],
- *      "harmonogram": {"tryb": "staly", "interwal_s": 1}}]}
+ *      "harmonogram": {"tryb": "staly", "interwal_s": 1}},
+ *     {"typ": "mqtt", "nazwa": "Do brokera", "broker": "localhost",
+ *      "topic": "stud_sys", "zrodlo": "Temp hala"}]}
  *
  * Walidacja jest scisla: nieznany klucz, zly typ wartosci albo wartosc
  * spoza zakresu to blad, a zadanie z bledem jest pomijane (pozostale
@@ -22,7 +24,10 @@
 #define ZAD_BLEDY_MAX  16
 #define ZAD_BLAD_DL    160
 
-enum zad_typ { ZAD_BUDZIK, ZAD_CZUJNIK };
+#define ZAD_MQTT_BROKER 128 /* jak struct mqtt_cfg (mqtt_pub.h) */
+#define ZAD_MQTT_TOPIC   64
+
+enum zad_typ { ZAD_BUDZIK, ZAD_CZUJNIK, ZAD_MQTT };
 
 struct zad_harmonogram {
     char tryb;          /* 'p' staly, 's' seria, 't' jednorazowe */
@@ -43,6 +48,12 @@ struct zadanie_def {
             char przebieg;  /* 's' 'q' 'w' 'n' jak struct sensor_sim */
             float amplituda, czestotliwosc, offset, prog_min, prog_max;
         } czujnik;
+        struct {
+            char broker[ZAD_MQTT_BROKER];
+            int port, qos;
+            char topic[ZAD_MQTT_TOPIC];
+            char zrodlo[ZAD_NAZWA_RT];  /* nazwa zadania; "" - wszystkie */
+        } mqtt;
     } p;
 };
 
@@ -70,9 +81,10 @@ int zadania_sprawdz(const char *sciezka);
 /* Domyslny plik zadan: ~/.stud_sys_zadania.json */
 const char *zadania_sciezka_domyslna(void);
 
-/* Wstawia zadania do agendy. Budzik identyczny z juz istniejacym (nazwa
-   i godzina, np. zapisany wczesniej w ~/.stud_sys_budz.dat) jest
-   pomijany - *pominiete (moze byc NULL). Zwraca liczbe wstawionych. */
+/* Wstawia zadania do agendy. Pomijane - *pominiete (moze byc NULL): budzik
+   identyczny z juz istniejacym (nazwa i godzina) i zadanie mqtt, gdy
+   w agendzie jest juz publikacja MQTT (jedno polaczenie na proces).
+   Zwraca liczbe wstawionych. */
 int zadania_uruchom(const struct zadanie_def *z, int n, int *pominiete);
 
 /* Sprawdza zadanie (np. z buildera) ta sama walidacja co plik: zadanie
@@ -87,6 +99,12 @@ int zadania_sprawdz_def(const struct zadanie_def *z, struct zadanie_def *out,
    przez plik tymczasowy. Zwraca indeks zadania w tablicy albo -1 (bledy
    w bl). Plik jest zapisywany od nowa (wciecia cJSON). */
 int zadania_dopisz(const char *sciezka, const struct zadanie_def *z, struct zad_bledy *bl);
+
+/* Budziki aplikacji Budzik w pliku zadan: usuwa z pliku poprawne zadania
+   typu "budzik" (z bledem zostaja do poprawienia) i dopisuje b[0..n-1] (pozostale zadania bez zmian; brak
+   pliku - nowy plik, zepsutego pliku nie nadpisuje). 0 - ok, -1 - blad. */
+int zadania_zapisz_budziki(const char *sciezka, const struct zadanie_def *b, int n,
+                           struct zad_bledy *bl);
 
 /* Plik zadan biezacej sesji: podany przy starcie (--zadania) albo
    domyslny. */

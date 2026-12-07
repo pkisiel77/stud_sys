@@ -54,11 +54,11 @@ Po semestrze student powinien umieć:
 
 - **Cel**: ingerencja w istniejący moduł, persystencja.
 - **Zadanie**: dodać do Budzika pole **kategoria** (np. `praca`/`dom`/`sport`/`inne`) jako jednoznakowy wybór z menu w `budz_formularz`. Pole musi:
-  - zapisywać się w `~/.stud_sys_budz.dat` (rozszerzyć `struct budz_rekord_pliku`),
+  - zapisywać się w pliku zadań JSON (nowe pole w `zadanie_do_json()` / `parsuj_budzik()` w `zadania.c`),
   - pokazywać się jako ikona/litera w liście budzików (`budz_menu_live`),
   - mieć wartość domyślną przy migracji starych rekordów.
 - **Deliverable**: PR + krótki opis decyzji o migracji.
-- **Pass**: stare pliki `.stud_sys_budz.dat` nadal się otwierają.
+- **Pass**: stare pliki zadań bez pola `kategoria` nadal się wczytują.
 - **Szacunek**: 8–10 h.
 
 ### Tydzień 4 — Walidacja i robustness

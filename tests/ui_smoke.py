@@ -164,7 +164,7 @@ def main():
     t = TXT[lang]
     TXT_CUR.update(t)
     home = tempfile.mkdtemp(prefix="stud_sys_ui_")
-    plik = os.path.join(home, ".stud_sys_budz.dat")
+    plik = os.path.join(home, ".stud_sys_zadania.json")   # budziki tez tu
     prog = Program(binary, home)
     try:
         # ekran logowania: operator "student" podpowiedziany, kursor w hasle
@@ -198,8 +198,8 @@ def main():
         prog.key("ENTER")
         prog.wait_gone(t["nowy"])
         prog.wait_for("Smoke")        # wpis na liscie
-        if not os.path.exists(plik):
-            fail("brak pliku budzikow po zapisie", prog)
+        if not os.path.exists(plik) or "Smoke" not in open(plik, encoding="utf-8").read():
+            fail("brak budzika w pliku zadan po zapisie", prog)
 
         # odliczanie na liscie: scheduler dziala, gdy program czeka na klawisz
         before = prog.text()

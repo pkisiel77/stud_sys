@@ -454,6 +454,9 @@
 #define L_ZAD_CHK_NO_FILE   "%s: cannot read the file\n"
 #define L_ZAD_CHK_BUDZIK    "  zadania[%d]  budzik   %-24s %02d:%02d, every %d min, %d min ahead\n"
 #define L_ZAD_CHK_CZUJNIK   "  zadania[%d]  czujnik  %-24s %s, every %d s, priority %d\n"
+#define L_ZAD_CHK_MQTT      "  zadania[%d]  mqtt     %-24s %s:%d topic %s, source %s, every %d s\n"
+#define L_ZAD_ERR_TOPIC     "%s: topic must not contain + or # (wildcards are for subscribing)"
+#define L_POW_MQTT_BRAK     "MQTT task added, but MQTT is unavailable in this build (-DSTUDSYS_MQTT=ON)"
 #define L_ZAD_CHK_ERR       "%s: %s\n"
 #define L_ZAD_CHK_MORE      "... and %d more errors\n"
 #define L_ZAD_CHK_OK        "%s: OK, tasks: %d\n"
@@ -480,6 +483,9 @@
 #define L_ZAD_ERR_FILE_FULL "%s: the file already has %d tasks"
 #define L_ZAD_ERR_WRITE     "%s: cannot write the file"
 #define L_ZD_TITLE          "NEW TASK"
+#define L_POW_BUDZ_SAVE_ERR "Alarms not saved: %s"
+#define L_POW_BUDZ_MIGR_BAD "%s: damaged file - alarms not migrated"
+#define L_POW_BUDZ_MIGR     "Alarms moved from the old file: %d (now in %s)"
 #define L_ZD_LABELS "Type", "Name", "Time (HH:MM)", "Every [min]", "Ahead [min]", \
     "Waveform", "Amplitude", "Frequency [Hz]", "Offset", "Threshold min", "Threshold max", \
     "Mode", "Interval [s]", "Calls", "Priority", "Delay [s]"
@@ -630,6 +636,9 @@
 #define L_ZAD_CHK_NO_FILE   "%s: nie mozna przeczytac pliku\n"
 #define L_ZAD_CHK_BUDZIK    "  zadania[%d]  budzik   %-24s %02d:%02d, co %d min, %d min wczesniej\n"
 #define L_ZAD_CHK_CZUJNIK   "  zadania[%d]  czujnik  %-24s %s, co %d s, priorytet %d\n"
+#define L_ZAD_CHK_MQTT      "  zadania[%d]  mqtt     %-24s %s:%d temat %s, zrodlo %s, co %d s\n"
+#define L_ZAD_ERR_TOPIC     "%s: temat nie moze zawierac + ani # (wzorce sa do subskrypcji)"
+#define L_POW_MQTT_BRAK     "Zadanie MQTT dodane, ale MQTT niedostepne w tej kompilacji (-DSTUDSYS_MQTT=ON)"
 #define L_ZAD_CHK_ERR       "%s: %s\n"
 #define L_ZAD_CHK_MORE      "... i %d kolejnych bledow\n"
 #define L_ZAD_CHK_OK        "%s: OK, zadan: %d\n"
@@ -656,6 +665,9 @@
 #define L_ZAD_ERR_FILE_FULL "%s: plik ma juz %d zadan"
 #define L_ZAD_ERR_WRITE     "%s: nie mozna zapisac pliku"
 #define L_ZD_TITLE          "NOWE ZADANIE"
+#define L_POW_BUDZ_SAVE_ERR "Budziki nie zapisane: %s"
+#define L_POW_BUDZ_MIGR_BAD "%s: uszkodzony plik - budziki nie przeniesione"
+#define L_POW_BUDZ_MIGR     "Budziki przeniesione ze starego pliku: %d (teraz w %s)"
 #define L_ZD_LABELS "Typ", "Nazwa", "Godzina (HH:MM)", "Co ile [min]", "Wyprzedzenie [min]", \
     "Przebieg", "Amplituda", "Czestotliwosc [Hz]", "Offset", "Prog min", "Prog max", \
     "Tryb", "Interwal [s]", "Wywolan", "Priorytet", "Opoznienie [s]"

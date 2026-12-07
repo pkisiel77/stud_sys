@@ -7,6 +7,7 @@
 #include "scheduler.h"
 #include "dek_budz.h"
 #include "sensor_sim.h"
+#include "mqtt_pub.h"
 #include "powiadom.h"
 #include "third_party/cjson/cJSON.h"
 #include "zadania.h"
@@ -245,12 +246,47 @@ static int parsuj_czujnik(const cJSON *o, struct zadanie_def *z, const char *gdz
     return ok;
 }
 
+/* Publikacja wartosci zadan do brokera MQTT (mqtt_pub.c). Domyslnie co
+   30 s - jak formularz MQTT. */
+static int parsuj_mqtt(const cJSON *o, struct zadanie_def *z, const char *gdzie,
+                       struct zad_bledy *bl)
+{
+    static const char *const dozwolone[] = {"typ", "nazwa", "broker", "port", "topic",
+                                            "qos", "zrodlo", "harmonogram", NULL};
+    const cJSON *h = cJSON_GetObjectItemCaseSensitive(o, "harmonogram");
+    char m[96];
+    int ok = klucze(o, dozwolone, gdzie, bl) == 0;
+
+    ok &= pole_str(o, "nazwa", ZAD_NAZWA_RT - 1, NULL, z->nazwa, sizeof(z->nazwa), gdzie, bl);
+    ok &= pole_str(o, "broker", ZAD_MQTT_BROKER - 1, "localhost", z->p.mqtt.broker,
+                   sizeof(z->p.mqtt.broker), gdzie, bl);
+    ok &= pole_int(o, "port", 1, 65535, 1883, 0, &z->p.mqtt.port, gdzie, bl);
+    ok &= pole_int(o, "qos", 0, 2, 0, 0, &z->p.mqtt.qos, gdzie, bl);
+    if (pole_str(o, "topic", ZAD_MQTT_TOPIC - 1, "stud_sys", z->p.mqtt.topic,
+                 sizeof(z->p.mqtt.topic), gdzie, bl)) {
+        if (strpbrk(z->p.mqtt.topic, "+#") != NULL) {   /* wzorce sa tylko do subskrypcji */
+            miejsce(m, sizeof(m), gdzie, "topic");
+            blad(bl, L_ZAD_ERR_TOPIC, m);
+            ok = 0;
+        }
+    } else {
+        ok = 0;
+    }
+    if (cJSON_GetObjectItemCaseSensitive(o, "zrodlo") != NULL)
+        ok &= pole_str(o, "zrodlo", ZAD_NAZWA_RT - 1, NULL, z->p.mqtt.zrodlo,
+                       sizeof(z->p.mqtt.zrodlo), gdzie, bl);
+    ok &= parsuj_harmonogram(o, &z->h, gdzie, bl);
+    if (h == NULL || cJSON_GetObjectItemCaseSensitive(h, "interwal_s") == NULL)
+        z->h.interwal = 30;
+    return ok;
+}
+
 /* ---------------- plik ----------------------------------------------- */
 
 int zadania_parsuj(const char *json, struct zadanie_def *out, int max, struct zad_bledy *bl)
 {
     static const char *const dozwolone[] = {"wersja", "zadania", NULL};
-    static const char *const typy[] = {"budzik", "czujnik", NULL};
+    static const char *const typy[] = {"budzik", "czujnik", "mqtt", NULL};
     cJSON *root;
     const cJSON *lista, *o;
     int wersja = 0, n = 0, i = 0;
@@ -301,10 +337,14 @@ int zadania_parsuj(const char *json, struct zadanie_def *out, int max, struct za
             blad(bl, L_ZAD_ERR_MISSING, m);
             continue;
         }
-        if (!pole_enum(o, "typ", typy, "bc", "budzik, czujnik", 0, &typ, gdzie, bl)) continue;
+        if (!pole_enum(o, "typ", typy, "bcm", "budzik, czujnik, mqtt", 0, &typ, gdzie, bl))
+            continue;
         if (typ == 'b') {
             z.typ = ZAD_BUDZIK;
             ok = parsuj_budzik(o, &z, gdzie, bl);
+        } else if (typ == 'm') {
+            z.typ = ZAD_MQTT;
+            ok = parsuj_mqtt(o, &z, gdzie, bl);
         } else {
             z.typ = ZAD_CZUJNIK;
             ok = parsuj_czujnik(o, &z, gdzie, bl);
@@ -358,11 +398,31 @@ static double liczba(float v)
     return strtod(buf, NULL);
 }
 
+static void harmonogram_do_json(cJSON *o, const struct zad_harmonogram *zh)
+{
+    cJSON *h = cJSON_AddObjectToObject(o, "harmonogram");
+    cJSON_AddStringToObject(h, "tryb", zh->tryb == 's' ? "seria" :
+                                       zh->tryb == 't' ? "jednorazowe" : "staly");
+    cJSON_AddNumberToObject(h, "interwal_s", zh->interwal);
+    if (zh->tryb == 's') cJSON_AddNumberToObject(h, "wywolan", zh->wywolan);
+    cJSON_AddNumberToObject(h, "priorytet", zh->priorytet);
+    cJSON_AddNumberToObject(h, "opoznienie_s", zh->opoznienie);
+}
+
 static cJSON *zadanie_do_json(const struct zadanie_def *z)
 {
     cJSON *o = cJSON_CreateObject();
     if (o == NULL) return NULL;
-    if (z->typ == ZAD_BUDZIK) {
+    if (z->typ == ZAD_MQTT) {
+        cJSON_AddStringToObject(o, "typ", "mqtt");
+        cJSON_AddStringToObject(o, "nazwa", z->nazwa);
+        cJSON_AddStringToObject(o, "broker", z->p.mqtt.broker);
+        cJSON_AddNumberToObject(o, "port", z->p.mqtt.port);
+        cJSON_AddStringToObject(o, "topic", z->p.mqtt.topic);
+        cJSON_AddNumberToObject(o, "qos", z->p.mqtt.qos);
+        if (z->p.mqtt.zrodlo[0] != '\0') cJSON_AddStringToObject(o, "zrodlo", z->p.mqtt.zrodlo);
+        harmonogram_do_json(o, &z->h);
+    } else if (z->typ == ZAD_BUDZIK) {
         char godz[8];
         snprintf(godz, sizeof(godz), "%02d:%02d", z->p.budzik.godz % 100, z->p.budzik.min % 100);
         cJSON_AddStringToObject(o, "typ", "budzik");
@@ -374,7 +434,7 @@ static cJSON *zadanie_do_json(const struct zadanie_def *z)
         static const char kody[] = "sqwn";
         static const char *const przebiegi[] = {"sinus", "prostokat", "pila", "szum"};
         const char *p = strchr(kody, z->p.czujnik.przebieg);
-        cJSON *progi, *h;
+        cJSON *progi;
         cJSON_AddStringToObject(o, "typ", "czujnik");
         cJSON_AddStringToObject(o, "nazwa", z->nazwa);
         cJSON_AddStringToObject(o, "przebieg", przebiegi[p != NULL && *p ? p - kody : 0]);
@@ -384,13 +444,7 @@ static cJSON *zadanie_do_json(const struct zadanie_def *z)
         progi = cJSON_AddArrayToObject(o, "progi");
         cJSON_AddItemToArray(progi, cJSON_CreateNumber(liczba(z->p.czujnik.prog_min)));
         cJSON_AddItemToArray(progi, cJSON_CreateNumber(liczba(z->p.czujnik.prog_max)));
-        h = cJSON_AddObjectToObject(o, "harmonogram");
-        cJSON_AddStringToObject(h, "tryb", z->h.tryb == 's' ? "seria" :
-                                           z->h.tryb == 't' ? "jednorazowe" : "staly");
-        cJSON_AddNumberToObject(h, "interwal_s", z->h.interwal);
-        if (z->h.tryb == 's') cJSON_AddNumberToObject(h, "wywolan", z->h.wywolan);
-        cJSON_AddNumberToObject(h, "priorytet", z->h.priorytet);
-        cJSON_AddNumberToObject(h, "opoznienie_s", z->h.opoznienie);
+        harmonogram_do_json(o, &z->h);
     }
     return o;
 }
@@ -443,49 +497,46 @@ int zadania_sprawdz_def(const struct zadanie_def *z, struct zadanie_def *out,
     return n == 1 && bl->wszystkie == 0;
 }
 
-int zadania_dopisz(const char *sciezka, const struct zadanie_def *z, struct zad_bledy *bl)
+/* Korzen pliku zadan do zmiany: istniejacy plik albo nowy (brak pliku).
+   NULL - plik jest, ale nie jest poprawnym JSON-em zadan (blad w bl). */
+static cJSON *wczytaj_korzen(const char *sciezka, struct zad_bledy *bl)
 {
-    struct zadanie_def spr;
-    char *tekst, *t, tmp[300];
+    char *tekst = wczytaj_tekst(sciezka);
     cJSON *root, *lista;
-    FILE *fp;
-    int nr, ok;
-
-    if (!zadania_sprawdz_def(z, &spr, bl)) return -1;
-    tekst = wczytaj_tekst(sciezka);
     if (tekst == NULL) {
         FILE *test = fopen(sciezka, "rb");
         if (test != NULL) {                     /* jest, ale za duzy albo nieczytelny */
             fclose(test);
             blad(bl, L_ZAD_ERR_FILE_BAD, sciezka);
-            return -1;
+            return NULL;
         }
         root = cJSON_CreateObject();            /* nowy plik */
+        if (root == NULL) { blad(bl, "%s", L_ZAD_ERR_MEM); return NULL; }
         cJSON_AddNumberToObject(root, "wersja", 1);
         cJSON_AddArrayToObject(root, "zadania");
-    } else {
-        root = parsuj_c(tekst);
-        free(tekst);
+        return root;
     }
+    root = parsuj_c(tekst);
+    free(tekst);
     lista = root != NULL ? cJSON_GetObjectItemCaseSensitive(root, "zadania") : NULL;
     if (root == NULL || !cJSON_IsObject(root) || !cJSON_IsArray(lista)) {
         /* zepsutego pliku nie nadpisujemy - uzytkownik moze go poprawic */
         cJSON_Delete(root);
         blad(bl, L_ZAD_ERR_FILE_BAD, sciezka);
-        return -1;
+        return NULL;
     }
-    nr = cJSON_GetArraySize(lista);
-    if (nr >= ZAD_MAX) {
-        cJSON_Delete(root);
-        blad(bl, L_ZAD_ERR_FILE_FULL, sciezka, ZAD_MAX);
-        return -1;
-    }
-    cJSON_AddItemToArray(lista, zadanie_do_json(z));
-    t = drukuj(root);
+    return root;
+}
+
+/* Zapis korzenia przez plik tymczasowy (przerwany zapis nie psuje
+   pliku); zwalnia root. 0 - ok, -1 - blad w bl. */
+static int zapisz_korzen(const char *sciezka, cJSON *root, struct zad_bledy *bl)
+{
+    char *t = drukuj(root), tmp[300];
+    FILE *fp;
+    int ok;
     cJSON_Delete(root);
     if (t == NULL) { blad(bl, "%s", L_ZAD_ERR_MEM); return -1; }
-
-    /* zapis przez plik tymczasowy: przerwany zapis nie psuje pliku */
     snprintf(tmp, sizeof(tmp), "%s.tmp", sciezka);
     fp = fopen(tmp, "wb");
     ok = fp != NULL && fputs(t, fp) >= 0 && fputc('\n', fp) != EOF;
@@ -496,7 +547,57 @@ int zadania_dopisz(const char *sciezka, const struct zadanie_def *z, struct zad_
         blad(bl, L_ZAD_ERR_WRITE, sciezka);
         return -1;
     }
-    return nr;
+    return 0;
+}
+
+int zadania_dopisz(const char *sciezka, const struct zadanie_def *z, struct zad_bledy *bl)
+{
+    struct zadanie_def spr;
+    cJSON *root, *lista;
+    int nr;
+
+    if (!zadania_sprawdz_def(z, &spr, bl)) return -1;
+    if ((root = wczytaj_korzen(sciezka, bl)) == NULL) return -1;
+    lista = cJSON_GetObjectItemCaseSensitive(root, "zadania");
+    nr = cJSON_GetArraySize(lista);
+    if (nr >= ZAD_MAX) {
+        cJSON_Delete(root);
+        blad(bl, L_ZAD_ERR_FILE_FULL, sciezka, ZAD_MAX);
+        return -1;
+    }
+    cJSON_AddItemToArray(lista, zadanie_do_json(z));
+    return zapisz_korzen(sciezka, root, bl) == 0 ? nr : -1;
+}
+
+int zadania_zapisz_budziki(const char *sciezka, const struct zadanie_def *b, int n,
+                           struct zad_bledy *bl)
+{
+    cJSON *root, *lista, *o, *nast;
+    int i;
+    memset(bl, 0, sizeof(*bl));
+    if ((root = wczytaj_korzen(sciezka, bl)) == NULL) return -1;
+    lista = cJSON_GetObjectItemCaseSensitive(root, "zadania");
+    for (o = lista->child; o != NULL; o = nast) {   /* bez starych budzikow */
+        const cJSON *typ = cJSON_GetObjectItemCaseSensitive(o, "typ");
+        struct zadanie_def tmp;
+        struct zad_bledy ign;
+        nast = o->next;
+        memset(&ign, 0, sizeof(ign));
+        /* budzik z bledem nie trafil do agendy - zostaje do poprawienia */
+        if (cJSON_IsString(typ) && strcmp(typ->valuestring, "budzik") == 0 &&
+            parsuj_budzik(o, &tmp, "", &ign))
+            cJSON_Delete(cJSON_DetachItemViaPointer(lista, o));
+    }
+    for (i = 0; i < n; i++) {
+        if (b[i].typ != ZAD_BUDZIK) continue;
+        if (cJSON_GetArraySize(lista) >= ZAD_MAX) {
+            cJSON_Delete(root);
+            blad(bl, L_ZAD_ERR_FILE_FULL, sciezka, ZAD_MAX);
+            return -1;
+        }
+        cJSON_AddItemToArray(lista, zadanie_do_json(&b[i]));
+    }
+    return zapisz_korzen(sciezka, root, bl);
 }
 
 int zadania_sprawdz(const char *sciezka)
@@ -513,6 +614,10 @@ int zadania_sprawdz(const char *sciezka)
         if (z[i].typ == ZAD_BUDZIK)
             printf(L_ZAD_CHK_BUDZIK, z[i].nr, z[i].nazwa, z[i].p.budzik.godz, z[i].p.budzik.min,
                    z[i].p.budzik.co_ile, z[i].p.budzik.wyprzedz);
+        else if (z[i].typ == ZAD_MQTT)
+            printf(L_ZAD_CHK_MQTT, z[i].nr, z[i].nazwa, z[i].p.mqtt.broker, z[i].p.mqtt.port,
+                   z[i].p.mqtt.topic, z[i].p.mqtt.zrodlo[0] ? z[i].p.mqtt.zrodlo : "*",
+                   z[i].h.interwal);
         else
             printf(L_ZAD_CHK_CZUJNIK, z[i].nr, z[i].nazwa,
                    z[i].h.tryb == 'p' ? "staly" : z[i].h.tryb == 's' ? "seria" : "jednorazowe",
@@ -605,6 +710,20 @@ static int uruchom_czujnik(const struct zadanie_def *z)
     return poz;
 }
 
+static int uruchom_mqtt(const struct zadanie_def *z)
+{
+    struct mqtt_cfg cfg;
+    mqtt_cfg_domyslna(&cfg);
+    snprintf(cfg.broker, sizeof(cfg.broker), "%s", z->p.mqtt.broker);
+    snprintf(cfg.topic, sizeof(cfg.topic), "%s", z->p.mqtt.topic);
+    snprintf(cfg.zrodlo, sizeof(cfg.zrodlo), "%s", z->p.mqtt.zrodlo);
+    cfg.port = z->p.mqtt.port;
+    cfg.qos = z->p.mqtt.qos;
+    cfg.interval = z->h.interwal;
+    return mqtt_wstaw(&cfg, z->nazwa, z->h.tryb, z->h.wywolan, z->h.priorytet,
+                      z->h.opoznienie);
+}
+
 int zadania_uruchom(const struct zadanie_def *z, int n, int *pominiete)
 {
     int i, wstawione = 0, pom = 0;
@@ -613,6 +732,9 @@ int zadania_uruchom(const struct zadanie_def *z, int n, int *pominiete)
         if (z[i].typ == ZAD_BUDZIK) {
             if (budzik_istnieje(&z[i])) { pom++; continue; }
             poz = uruchom_budzik(&z[i]);
+        } else if (z[i].typ == ZAD_MQTT) {
+            if (mqtt_w_agendzie()) { pom++; continue; }
+            poz = uruchom_mqtt(&z[i]);
         } else {
             poz = uruchom_czujnik(&z[i]);
         }
@@ -637,6 +759,7 @@ int zadania_start(const char *sciezka)
     int n, i, wstawione, pominiete;
 
     snprintf(zad_plik, sizeof(zad_plik), "%s", plik);
+    budz_migruj_dat(plik);      /* stary ~/.stud_sys_budz.dat -> JSON (jednorazowo) */
     n = zadania_wczytaj(plik, z, ZAD_MAX, &bl);
     if (n < 0) {
         if (sciezka == NULL) return 0;          /* brak domyslnego pliku to nie blad */

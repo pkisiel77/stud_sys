@@ -10,7 +10,7 @@ static void test_domyslne(void)
 {
     struct mqtt_cfg c;
     memset(&c, 0x55, sizeof(c));
-    mqtt_ustaw_domyslne(&c);
+    mqtt_cfg_domyslna(&c);
     CHECK_STR(c.broker, "localhost");
     CHECK(c.port == 1883);
     CHECK_STR(c.topic, "stud_sys");
@@ -24,7 +24,7 @@ static void test_domyslne(void)
 static void test_zapis_i_odczyt(void)
 {
     struct mqtt_cfg a, b;
-    mqtt_ustaw_domyslne(&a);
+    mqtt_cfg_domyslna(&a);
     snprintf(a.broker, sizeof(a.broker), "broker.example.org");
     a.port = 8883;
     snprintf(a.topic, sizeof(a.topic), "lab/rt");
@@ -38,7 +38,7 @@ static void test_zapis_i_odczyt(void)
     a.pub_count = 42;
     mqtt_zapisz_konfig(&a);
 
-    mqtt_ustaw_domyslne(&b);
+    mqtt_cfg_domyslna(&b);
     mqtt_wczytaj_konfig(&b);
     CHECK_STR(b.broker, "broker.example.org");
     CHECK(b.port == 8883);
@@ -66,7 +66,7 @@ static void test_bledny_plik(void)
     fprintf(fp, "topic=%.70s\n", dlugi);     /* dluzszy niz MQTT_TOPIC_LEN */
     fclose(fp);
 
-    mqtt_ustaw_domyslne(&c);
+    mqtt_cfg_domyslna(&c);
     mqtt_wczytaj_konfig(&c);
     CHECK(c.port == 1884);
     CHECK_STR(c.broker, "localhost");
@@ -77,7 +77,7 @@ static void test_brak_pliku(void)
 {
     struct mqtt_cfg c;
     remove(mqtt_sciezka());
-    mqtt_ustaw_domyslne(&c);
+    mqtt_cfg_domyslna(&c);
     mqtt_wczytaj_konfig(&c);
     CHECK_STR(c.broker, "localhost");
     CHECK(c.port == 1883);

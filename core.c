@@ -15,7 +15,7 @@ unsigned int at_wpis = TV_INPUT | TERM_FLUSH;
 unsigned int attr_time = TV_BAR | TERM_FLUSH;
 unsigned int attr_title = TV_BAR | TERM_FLUSH;
 #include "konfig.h"
-#include "dek_budz.h"   /* budz_blankiet, budz_wczytaj_z_pliku */
+#include "dek_budz.h"   /* budz_blankiet */
 #include "mqtt_pub.h"   /* mqtt_auto_start */
 #include "sensor_sim.h" /* demonstracyjny monitor IoT */
 #include "sys_rep.h"    /* czytelny dashboard stanu systemu */
@@ -267,8 +267,7 @@ def_haslo("st", "Student");
                           kod_uslugi, Serv[i]->name);
         }
     }
-    budz_wczytaj_z_pliku();
-    zadania_start(zadania_plik); /* po budzikach: te same budziki nie dubluja sie */
+    zadania_start(zadania_plik); /* budziki, czujniki, mqtt; migracja starego pliku budzikow */
     mqtt_auto_start();
     term_clear(TERM_CLS_SCR);
     sek_akt = time(NULL);
