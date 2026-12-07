@@ -6,6 +6,8 @@
 #include "dek_budz.h"
 #include "sensor_sim.h"
 #include "zadania.h"
+#include "zad_dialog.h"
+#include "tv_menu.h"
 #include "test_util.h"
 
 static struct zadanie_def z[ZAD_MAX];
@@ -211,6 +213,129 @@ static void test_uruchom(void)
     CHECK(pominiete == 1);
 }
 
+static void czujnik_def(struct zadanie_def *d, const char *nazwa)
+{
+    memset(d, 0, sizeof(*d));
+    d->typ = ZAD_CZUJNIK;
+    snprintf(d->nazwa, sizeof(d->nazwa), "%s", nazwa);
+    d->p.czujnik.przebieg = 'w';
+    d->p.czujnik.amplituda = 5.0f;
+    d->p.czujnik.czestotliwosc = 0.1f;
+    d->p.czujnik.offset = -2.5f;
+    d->p.czujnik.prog_min = 1.0f;
+    d->p.czujnik.prog_max = 9.0f;
+    d->h.tryb = 's';
+    d->h.interwal = 2;
+    d->h.wywolan = 4;
+    d->h.priorytet = 50;
+    d->h.opoznienie = 3;
+}
+
+static void test_dopisz(void)
+{
+    char sciezka[300], *t;
+    struct zadanie_def d, spr;
+    FILE *fp;
+    long dl;
+    snprintf(sciezka, sizeof(sciezka), "%s/builder.json", test_home);
+    remove(sciezka);
+
+    /* nowy plik, potem dopisanie budzika; locale z przecinkiem */
+    setlocale(LC_NUMERIC, "pl_PL.UTF-8");
+    czujnik_def(&d, "Builder");
+    CHECK(zadania_dopisz(sciezka, &d, &bl) == 0);
+    memset(&d, 0, sizeof(d));
+    d.typ = ZAD_BUDZIK;
+    snprintf(d.nazwa, sizeof(d.nazwa), "%s", "Obiad");
+    d.p.budzik.godz = 7; d.p.budzik.min = 5; d.p.budzik.co_ile = 3; d.p.budzik.wyprzedz = 10;
+    CHECK(zadania_dopisz(sciezka, &d, &bl) == 1);
+    setlocale(LC_NUMERIC, "C");
+
+    CHECK(zadania_wczytaj(sciezka, z, ZAD_MAX, &bl) == 2);
+    CHECK(bl.wszystkie == 0);
+    CHECK_STR(z[0].nazwa, "Builder");
+    CHECK(z[0].p.czujnik.przebieg == 'w' && z[0].h.tryb == 's' && z[0].h.wywolan == 4);
+    CHECK(z[0].p.czujnik.czestotliwosc == 0.1f && z[0].p.czujnik.offset == -2.5f);
+    CHECK(z[0].h.priorytet == 50 && z[0].h.opoznienie == 3 && z[0].h.interwal == 2);
+    CHECK_STR(z[1].nazwa, "Obiad");
+    CHECK(z[1].p.budzik.godz == 7 && z[1].p.budzik.min == 5 && z[1].p.budzik.co_ile == 3);
+    fp = fopen(sciezka, "rb");
+    CHECK(fp != NULL);
+    if (fp != NULL) {
+        char buf[4096];
+        dl = (long)fread(buf, 1, sizeof(buf) - 1, fp);
+        buf[dl] = '\0';
+        fclose(fp);
+        CHECK(strstr(buf, "\"07:05\"") != NULL);
+        CHECK(strstr(buf, "0.1,") != NULL || strstr(buf, "0.1\n") != NULL);  /* kropka, 6 cyfr */
+    }
+
+    /* bledne zadanie: nic nie zapisane, blad z miejscem */
+    czujnik_def(&d, "Zly");
+    d.h.interwal = 0;
+    CHECK(zadania_sprawdz_def(&d, &spr, &bl) == 0);
+    CHECK(jest_blad("zadania[0].harmonogram.interwal_s"));
+    CHECK(zadania_dopisz(sciezka, &d, &bl) == -1);
+    CHECK(zadania_wczytaj(sciezka, z, ZAD_MAX, &bl) == 2);
+
+    /* zepsuty plik nie jest nadpisywany */
+    fp = fopen(sciezka, "w");
+    if (fp != NULL) { fputs("{\"wersja\": 1, \"zadania\": [", fp); fclose(fp); }
+    czujnik_def(&d, "Dobry");
+    CHECK(zadania_dopisz(sciezka, &d, &bl) == -1);
+    CHECK(jest_blad("builder.json"));
+    fp = fopen(sciezka, "rb");
+    t = NULL;
+    if (fp != NULL) {
+        char buf[64];
+        dl = (long)fread(buf, 1, sizeof(buf) - 1, fp);
+        buf[dl] = '\0';
+        fclose(fp);
+        t = strstr(buf, "Dobry");
+    }
+    CHECK(t == NULL);
+    remove(sciezka);
+}
+
+static void test_dialog_pola(void)
+{
+    struct zd_stan st;
+    struct zadanie_def d, spr;
+    zd_domyslne(&st, 9, 30);
+    CHECK(st.fokus == ZD_NAZWA);
+    CHECK(zd_widoczne(&st, ZD_GODZ) && !zd_widoczne(&st, ZD_PRZEBIEG));
+    zd_klawisz(&st, 0, 'A');
+    zd_klawisz(&st, 0, 'b');
+    CHECK_STR(st.tekst[ZD_NAZWA], "Ab");
+    CHECK(zd_do_def(&st, &d) == 1);
+    CHECK(d.typ == ZAD_BUDZIK && d.p.budzik.godz == 9 && d.p.budzik.min == 30);
+    CHECK(zadania_sprawdz_def(&d, &spr, &bl) == 1);
+
+    /* czujnik: Shift+Tab na Typ, strzalka w prawo */
+    zd_klawisz(&st, 1, TVM_SHIFT_TAB);
+    CHECK(st.fokus == ZD_TYP);
+    zd_klawisz(&st, 1, FFR);
+    CHECK(zd_widoczne(&st, ZD_PRZEBIEG) && !zd_widoczne(&st, ZD_GODZ));
+    CHECK(!zd_widoczne(&st, ZD_WYWOLAN));
+    st.wybor[ZD_TRYB] = 1;                      /* seria */
+    CHECK(zd_widoczne(&st, ZD_WYWOLAN));
+    snprintf(st.tekst[ZD_CZEST], sizeof(st.tekst[0]), "0,5");   /* przecinek */
+    CHECK(zd_do_def(&st, &d) == 1);
+    CHECK(d.typ == ZAD_CZUJNIK && d.h.tryb == 's' && d.h.wywolan == 10);
+    CHECK(d.p.czujnik.czestotliwosc == 0.5f);
+    snprintf(st.tekst[ZD_PRIOR], sizeof(st.tekst[0]), "1.5");
+    CHECK(zd_do_def(&st, &d) == 0 && st.fokus == ZD_PRIOR && st.blad[0] != '\0');
+    snprintf(st.tekst[ZD_PRIOR], sizeof(st.tekst[0]), "abc");
+    CHECK(zd_do_def(&st, &d) == 0);
+
+    /* Tab po ostatnim polu: Zapisz, Enter -> ZD_ZAPISZ; Esc -> ZD_ANULUJ */
+    st.fokus = ZD_OPOZN;
+    zd_klawisz(&st, 0, TAB);
+    CHECK(st.fokus == ZD_ZAPISZ);
+    CHECK(zd_klawisz(&st, 0, CR) == ZD_ZAPISZ);
+    CHECK(zd_klawisz(&st, 0, Esc) == ZD_ANULUJ);
+}
+
 int main(void)
 {
     test_ustaw_home();
@@ -223,5 +348,7 @@ int main(void)
     test_locale_z_przecinkiem();
     test_plik();
     test_uruchom();
+    test_dopisz();
+    test_dialog_pola();
     return test_wynik("zadania");
 }

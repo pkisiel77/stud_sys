@@ -75,6 +75,23 @@ const char *zadania_sciezka_domyslna(void);
    pomijany - *pominiete (moze byc NULL). Zwraca liczbe wstawionych. */
 int zadania_uruchom(const struct zadanie_def *z, int n, int *pominiete);
 
+/* Sprawdza zadanie (np. z buildera) ta sama walidacja co plik: zadanie
+   zamienione na JSON i sparsowane. 1 - poprawne (wynik w out), 0 - bledy
+   w bl (miejsce "zadania[0].pole"). */
+int zadania_sprawdz_def(const struct zadanie_def *z, struct zadanie_def *out,
+                        struct zad_bledy *bl);
+
+/* Dopisuje zadanie na koniec tablicy "zadania" w pliku (brak pliku -
+   nowy plik). Zadanie jest najpierw sprawdzane (zadania_sprawdz_def);
+   pliku, ktory nie jest poprawnym JSON-em zadan, nie nadpisuje. Zapis
+   przez plik tymczasowy. Zwraca indeks zadania w tablicy albo -1 (bledy
+   w bl). Plik jest zapisywany od nowa (wciecia cJSON). */
+int zadania_dopisz(const char *sciezka, const struct zadanie_def *z, struct zad_bledy *bl);
+
+/* Plik zadan biezacej sesji: podany przy starcie (--zadania) albo
+   domyslny. */
+const char *zadania_plik_sesji(void);
+
 /* Start systemu: wczytuje plik (sciezka == NULL - domyslny, brak pliku
    to nie blad), uruchamia zadania, wynik i bledy zglasza w dzienniku
    zdarzen (powiadom.h). Zwraca liczbe wstawionych zadan albo -1, gdy

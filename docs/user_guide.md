@@ -95,7 +95,7 @@ pulpicie.
 
 | Menu | Pozycje |
 |---|---|
-| `System` | Nowy budzik (`N`), Czujnik IoT wł/wył (`S`), Wyloguj (`W`), Koniec pracy (`Esc`) |
+| `System` | Nowy budzik (`N`), Nowe zadanie JSON (`J`), Czujnik IoT wł/wył (`S`), Wyloguj (`W`), Koniec pracy (`Esc`) |
 | `Aplikacje` | aplikacje z panelu `APLIKACJE` (`1`-`5`) |
 | `Widok` | Zdarzenia (`Z`), Dziennik RT (`H`), Odśwież (`R`) |
 | `Okno` | Następne (`F6`), Poprzednie (`Shift+F6`), Zamknij (`Alt+F3`), Pokaż wszystkie, okna 1-5 (`Alt+1`..`Alt+5`) |
@@ -109,6 +109,9 @@ Szybkie akcje bez wchodzenia do aplikacji:
 
 - `N` - formularz nowego budzika otwiera się na pulpicie; po zapisie kafelek
   `BUDZIKI` od razu pokazuje go z odliczaniem,
+- `J` - builder zadań: dialog `Nowe zadanie` (budzik albo czujnik z
+  harmonogramem) dopisuje zadanie do pliku JSON i od razu je uruchamia
+  ([opis](zadania_json.md#builder-w-programie-j)),
 - `S` - włącza lub wyłącza symulowany czujnik IoT (kafelek `CZUJNIK IoT`),
 - `R` - pełne przerysowanie ekranu (np. po zmianie rozmiaru terminala),
 - `Z` - dziennik ostatnich zdarzeń,

@@ -13,6 +13,29 @@ Wynik trafia do dziennika zdarzeń (`Z` na pulpicie), np.
 `Plik zadan: dodano 3, juz byly 0, bledy 0`. Każdy błąd jest osobnym
 wpisem z miejscem w pliku, np. `JSON: zadania[1].godzina: oczekiwano godziny HH:MM`.
 
+## Builder w programie (`J`)
+
+Zadanie można dopisać do pliku bez edytora: na pulpicie `J` (albo menu
+`System` → `Nowe zadanie (JSON)...`) otwiera dialog **Nowe zadanie**:
+
+- `Typ` - `budzik` albo `czujnik` (strzałki lewo/prawo albo spacja),
+- pola parametrów wybranego typu; `Wywolan` pojawia się tylko w trybie `seria`,
+- `Tab` / strzałka w dół - następne pole, `Shift+Tab` / w górę - poprzednie,
+  pierwszy wpisany znak zastępuje wartość pola, liczby z kropką albo przecinkiem,
+- `Zapisz` - zadanie przechodzi tę samą walidację co plik (błąd pokazuje się
+  w dialogu, np. `co_ile_min: wartosc spoza zakresu 1..1440`), jest dopisywane
+  na koniec tablicy `zadania` i od razu wstawiane do agendy; w dzienniku
+  zdarzeń pojawia się `Nowe zadanie "..." zapisane w ...`,
+- `Anuluj`, `Esc` albo `Alt+F3` - bez zapisu.
+
+Builder zapisuje do pliku tej sesji: podanego w `--zadania` albo domyślnego
+(brak pliku - tworzy nowy). Plik jest zapisywany od nowa (wcięcia cJSON) przez
+plik tymczasowy; pliku, który nie jest poprawnym JSON-em zadań, nie nadpisuje.
+
+![Dialog Nowe zadanie (czujnik, tryb seria)](screenshots/builder.png)
+
+![Błąd walidacji w dialogu](screenshots/builder_blad.png)
+
 ## Sprawdzenie pliku bez uruchamiania
 
 ```bash
@@ -106,6 +129,10 @@ z kropką (`0.25`) niezależnie od ustawień regionalnych systemu.
 
 ## Implementacja
 
+- `zad_dialog.c` / `zad_dialog.h` - builder: dialog „Nowe zadanie” (logika pól
+  `zd_klawisz()`, `zd_do_def()` bez rysowania - testy w `tests/test_zadania.c`),
+- `zadania.c` - zapis: `zadania_sprawdz_def()` (walidacja zadania przez JSON),
+  `zadania_dopisz()` (dopisanie do pliku), `zadania_plik_sesji()`,
 - `zadania.c` / `zadania.h` - parser (`zadania_parsuj()`, `zadania_wczytaj()`),
   wstawianie do agendy (`zadania_uruchom()`) i start systemu (`zadania_start()`),
 - parser JSON: [cJSON](https://github.com/DaveGamble/cJSON) 1.7.18 w
