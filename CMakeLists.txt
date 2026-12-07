@@ -261,6 +261,18 @@ if(BUILD_TESTING)
                      COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tests/ui_mscanf.py"
                              $<TARGET_FILE:mscanf_probe>)
             set_tests_properties(ui_mscanf PROPERTIES TIMEOUT 60)
+
+            # GET_char(): sekwencje klawiszy rozbite na kilka odczytow
+            add_executable(klawisz_probe
+                tests/klawisz_probe.c
+                $<TARGET_OBJECTS:studsys_common>
+                $<TARGET_OBJECTS:studsys_test_core>
+            )
+            target_link_libraries(klawisz_probe PRIVATE studsys_build_options)
+            add_test(NAME ui_klawisz
+                     COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tests/ui_klawisz.py"
+                             $<TARGET_FILE:klawisz_probe>)
+            set_tests_properties(ui_klawisz PROPERTIES TIMEOUT 60)
         elseif(STUDSYS_UI_TESTS STREQUAL "ON")
             message(FATAL_ERROR "STUDSYS_UI_TESTS=ON requires Python 3 with pyte (pip install pyte)")
         else()
