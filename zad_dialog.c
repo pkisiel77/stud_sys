@@ -245,7 +245,7 @@ static void zd_rysuj(const struct zd_stan *s)
 static void zd_komunikat(struct zd_stan *s, const char *t)
 {
     const char *p = strncmp(t, "zadania[0].", 11) == 0 ? t + 11 : t;
-    snprintf(s->blad, sizeof(s->blad), "%s", p);
+    snprintf(s->blad, sizeof(s->blad), "%.*s", (int)sizeof(s->blad) - 1, p);
 }
 
 static int zd_zapisz(struct zd_stan *s)
@@ -265,9 +265,9 @@ static int zd_zapisz(struct zd_stan *s)
         size_t n = home != NULL ? strlen(home) : 0;
         char krotko[300];
         if (n > 1 && strncmp(plik, home, n) == 0 && plik[n] == '/')
-            snprintf(krotko, sizeof(krotko), "~%s", plik + n);
+            snprintf(krotko, sizeof(krotko), "~%.*s", (int)sizeof(krotko) - 2, plik + n);
         else
-            snprintf(krotko, sizeof(krotko), "%s", plik);
+            snprintf(krotko, sizeof(krotko), "%.*s", (int)sizeof(krotko) - 1, plik);
         powiadom(POW_INFO, L_POW_ZAD_NOWE, z.nazwa, krotko);
     }
     return 1;
