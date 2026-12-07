@@ -347,11 +347,32 @@
 #define L_DESK_TITLE        "STUD_SYS  |  DESKTOP"
 #define L_DESK_BAR_RIGHT    "Operator: %s  |  %s %02d.%02d.%04d  %02d:%02d:%02d "
 #define L_DESK_MENU_DESK    "Desktop"
-#define L_DESK_MENU_NEW     "~N~ew alarm"
-#define L_DESK_MENU_SENSOR  "~S~ensor IoT"
-#define L_DESK_MENU_EVENTS  "Events (~Z~)"
-#define L_DESK_MENU_RTLOG   "~H~istory RT"
-#define L_DESK_MENU_LOGOUT  "Log out (~W~)"
+#define L_DESK_M_SYSTEM     "~S~ystem"
+#define L_DESK_M_APPS       "~A~pps"
+#define L_DESK_M_VIEW       "~V~iew"
+#define L_DESK_M_HELP       "~H~elp"
+#define L_DESK_MI_NEW       "~N~ew alarm..."
+#define L_DESK_MI_SENSOR    "IoT ~s~ensor on/off"
+#define L_DESK_MI_LOGOUT    "Log ~o~ut"
+#define L_DESK_MI_QUIT      "E~x~it"
+#define L_DESK_MI_EVENTS    "~E~vents"
+#define L_DESK_MI_RTLOG     "RT ~l~og"
+#define L_DESK_MI_REFRESH   "~R~efresh"
+#define L_DESK_MI_KEYS      "~K~eys"
+#define L_DESK_MI_ABOUT     "~A~bout stud_sys"
+#define L_DESK_HELP_TITLE   "KEYS"
+#define L_DESK_HELP_LINES \
+    "F10, Alt+letter   menu (arrows, Enter, Esc)", \
+    "1-5, Enter        open application", \
+    "Tab, arrows       select application", \
+    "N  new alarm      S  IoT sensor on/off", \
+    "Z  events         H  RT scheduler log", \
+    "W  log out        Esc  exit"
+#define L_DESK_ABOUT_TITLE  "ABOUT"
+#define L_DESK_ABOUT_LINES \
+    "stud_sys - real-time system", \
+    "C99 + ncurses: RT scheduler, agenda, blankiet forms", \
+    "github.com/pkisiel77/stud_sys"
 #define L_STATUS_MENU       "System status"
 #define L_LOGIN_MENU        "Login"
 #define L_DESK_DAYS         "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"
@@ -457,6 +478,8 @@
 #define L_DESK_ST_APPS      "~1-%d~ Open"
 #define L_DESK_ST_NEW       "~N~ New alarm"
 #define L_DESK_ST_TAB       "~Tab~ Select"
+#define L_DESK_ST_HELP      "~F1~ Help"
+#define L_DESK_ST_MENU      "~F10~ Menu"
 #define L_DESK_ST_ENTER     "~Enter~ Run"
 #define L_DESK_ST_EVENTS    "~Z~ Events"
 #define L_DESK_ST_LOGOUT    "~W~ Log out"
@@ -467,11 +490,32 @@
 #define L_DESK_TITLE        "STUD_SYS  |  PULPIT"
 #define L_DESK_BAR_RIGHT    "Operator: %s  |  %s %02d.%02d.%04d  %02d:%02d:%02d "
 #define L_DESK_MENU_DESK    "Pulpit"
-#define L_DESK_MENU_NEW     "~N~owy budzik"
-#define L_DESK_MENU_SENSOR  "~S~ensor IoT"
-#define L_DESK_MENU_EVENTS  "~Z~darzenia"
-#define L_DESK_MENU_RTLOG   "~H~istoria RT"
-#define L_DESK_MENU_LOGOUT  "~W~yloguj"
+#define L_DESK_M_SYSTEM     "~S~ystem"
+#define L_DESK_M_APPS       "~A~plikacje"
+#define L_DESK_M_VIEW       "~W~idok"
+#define L_DESK_M_HELP       "~P~omoc"
+#define L_DESK_MI_NEW       "~N~owy budzik..."
+#define L_DESK_MI_SENSOR    "~C~zujnik IoT wl/wyl"
+#define L_DESK_MI_LOGOUT    "~W~yloguj"
+#define L_DESK_MI_QUIT      "~K~oniec pracy"
+#define L_DESK_MI_EVENTS    "~Z~darzenia"
+#define L_DESK_MI_RTLOG     "~D~ziennik RT"
+#define L_DESK_MI_REFRESH   "~O~dswiez"
+#define L_DESK_MI_KEYS      "~K~lawisze"
+#define L_DESK_MI_ABOUT     "~O~ programie"
+#define L_DESK_HELP_TITLE   "KLAWISZE"
+#define L_DESK_HELP_LINES \
+    "F10, Alt+litera   menu (strzalki, Enter, Esc)", \
+    "1-5, Enter        otwarcie aplikacji", \
+    "Tab, strzalki     wybor aplikacji", \
+    "N  nowy budzik    S  czujnik IoT wl/wyl", \
+    "Z  zdarzenia      H  dziennik harmonogramu RT", \
+    "W  wylogowanie    Esc  koniec pracy"
+#define L_DESK_ABOUT_TITLE  "O PROGRAMIE"
+#define L_DESK_ABOUT_LINES \
+    "stud_sys - system czasu rzeczywistego", \
+    "C99 + ncurses: scheduler RT, agenda, formularze blankiet", \
+    "github.com/pkisiel77/stud_sys"
 #define L_STATUS_MENU       "Stan systemu"
 #define L_LOGIN_MENU        "Logowanie"
 #define L_DESK_DAYS         "Nd", "Pn", "Wt", "Sr", "Cz", "Pt", "So"
@@ -577,6 +621,8 @@
 #define L_DESK_ST_APPS      "~1-%d~ Otworz"
 #define L_DESK_ST_NEW       "~N~ Budzik"
 #define L_DESK_ST_TAB       "~Tab~ Wybor"
+#define L_DESK_ST_HELP      "~F1~ Pomoc"
+#define L_DESK_ST_MENU      "~F10~ Menu"
 #define L_DESK_ST_ENTER     "~Enter~ Uruchom"
 #define L_DESK_ST_EVENTS    "~Z~ Zdarzenia"
 #define L_DESK_ST_LOGOUT    "~W~ Wyloguj"

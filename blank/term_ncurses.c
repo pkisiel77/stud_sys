@@ -9,6 +9,8 @@
   Kontakt: ncurses port
 --------------------------------------*/
 
+#include <ctype.h>
+#include <string.h>
 #include "term_ncurses.h"
 #include <langinfo.h>
 #include <locale.h>
@@ -378,6 +380,26 @@ int GET_char(void)
 
         timeout(0);
         ch2 = getch();
+        /* Alt+litera (Esc i litera naraz): SPEC + kod skaningowy jak
+           w DOS. "Esc O" to poczatek sekwencji klawiszy (SS3). */
+        if (ch2 != ERR && ch2 != 'O' && ch2 < 128 && isalpha(ch2))
+        {
+            static const char *rzedy[3] = {"qwertyuiop", "asdfghjkl", "zxcvbnm"};
+            static const int poczatek[3] = {16, 30, 44};
+            int r;
+            timeout(50);
+            for (r = 0; r < 3; r++)
+            {
+                const char *p = strchr(rzedy[r], tolower(ch2));
+                if (p != NULL)
+                {
+                    pending_scan_code = poczatek[r] + (int)(p - rzedy[r]);
+                    return 0;
+                }
+            }
+            ungetch(ch2);
+            return 27;
+        }
         if (ch2 != '[')
         {
             if (ch2 != ERR) ungetch(ch2);

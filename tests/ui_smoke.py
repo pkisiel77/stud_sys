@@ -22,15 +22,20 @@ from typing import NoReturn
 import pyte
 
 COLS, ROWS = 100, 36
-KEYS = {"ENTER": b"\r", "ESC": b"\x1b", "TAB": b"\t", "BS": b"\x7f", "DOWN": b"\x1b[B", "UP": b"\x1b[A"}
+KEYS = {"ENTER": b"\r", "ESC": b"\x1b", "TAB": b"\t", "BS": b"\x7f", "DOWN": b"\x1b[B", "UP": b"\x1b[A",
+        "RIGHT": b"\x1b[C", "F1": b"\x1bOP", "F10": b"\x1b[21~"}
 
 TXT = {
     "PL": {"login": "LOGOWANIE", "ikony3": "1-3 Otworz", "ikony5": "1-5 Otworz", "o_systemie": "O systemie", "info": "Zlecenia w agendzie", "mqtt": "MQTT PUBLISHER", "zle_haslo": "Bledny operator lub haslo (proba 1 z 3)", "blokada": "Za duzo nieudanych prob", "operator": "Operator: student (operator)", "menu": "PULPIT", "budzik": "Budzik", "kafel": "Najblizszy: ", "iot_on": "Wartosc:", "iot_off": "Czujnik wylaczony", "pow_on": "Czujnik IoT wlaczony", "pasek": "Esc Koniec", "dziennik": "ZDARZENIA", "rtlog": "DZIENNIK HARMONOGRAMU RT", "rt_dodano": "+ dodano", "lista": "LISTA BUDZIKOW",
            "dodaj": "+++ Dodaj nowy budzik +++", "nowy": "Wpisz do agendy",
-           "usun": "Usun budzik", "stan": "STAN SYSTEMU", "zad_ok": "Plik zadan: dodano 1"},
+           "usun": "Usun budzik", "stan": "STAN SYSTEMU", "zad_ok": "Plik zadan: dodano 1",
+           "m_nowy": "Nowy budzik...", "m_widok": "Dziennik RT", "alt_pomoc": "p", "m_o": "o",
+           "o_prog": "O PROGRAMIE", "klawisze": "KLAWISZE"},
     "EN": {"login": "LOGIN", "ikony3": "1-3 Open", "ikony5": "1-5 Open", "o_systemie": "About", "info": "Agenda tasks", "mqtt": "MQTT PUBLISHER", "zle_haslo": "Wrong operator or password (try 1 of 3)", "blokada": "Too many failed attempts", "operator": "Operator: student (operator)", "menu": "DESKTOP", "budzik": "Alarm", "kafel": "Next: ", "iot_on": "Value:", "iot_off": "Sensor is off", "pow_on": "IoT sensor started", "pasek": "Esc Quit", "dziennik": "EVENTS", "rtlog": "RT SCHEDULER LOG", "rt_dodano": "+ added", "lista": "ALARM LIST",
            "dodaj": "+++ Add new alarm +++", "nowy": "Save to agenda",
-           "usun": "Delete alarm", "stan": "SYSTEM STATUS", "zad_ok": "Task file: 1 added"},
+           "usun": "Delete alarm", "stan": "SYSTEM STATUS", "zad_ok": "Task file: 1 added",
+           "m_nowy": "New alarm...", "m_widok": "RT log", "alt_pomoc": "h", "m_o": "a",
+           "o_prog": "ABOUT", "klawisze": "KEYS"},
 }
 
 
@@ -85,6 +90,10 @@ class Program:
 
     def key(self, name, settle=0.3):
         os.write(self.fd, KEYS[name])
+        self.pump(settle)
+
+    def alt(self, letter, settle=0.3):
+        os.write(self.fd, b"\x1b" + letter.encode())  # Esc i litera naraz
         self.pump(settle)
 
     def type(self, text):
@@ -261,6 +270,28 @@ def main():
         prog.wait_for(t["ikony5"])
         prog.type("5")                # MQTT
         prog.wait_for(t["mqtt"])
+        prog.key("ESC")
+        prog.wait_for(t["ikony5"])
+        # rozwijane menu: F10, strzalki, Esc, Alt+litera, F1
+        prog.key("F10")
+        prog.wait_for(t["m_nowy"])
+        prog.key("RIGHT")
+        prog.key("RIGHT")             # System -> Aplikacje -> Widok
+        prog.wait_for(t["m_widok"])
+        prog.key("ESC")
+        prog.wait_gone(t["m_widok"])
+        prog.alt(t["alt_pomoc"])
+        prog.type(t["m_o"])           # Pomoc -> O programie
+        prog.wait_for(t["o_prog"])
+        prog.key("ESC")
+        prog.wait_gone(t["o_prog"])
+        prog.key("F1")
+        prog.wait_for(t["klawisze"])
+        prog.key("ESC")
+        prog.wait_gone(t["klawisze"])
+        prog.alt("a")
+        prog.type("3")                # Aplikacje -> Stan systemu
+        prog.wait_for(t["stan"])
         prog.key("ESC")
         prog.wait_for(t["ikony5"])
         prog.key("ESC")

@@ -13,6 +13,7 @@
 #include "konta.h"
 #include "ui_wpis.h"
 #include "tv.h"
+#include "tv_menu.h"
 
 #define DESK_MAX_WIDTH 100  /* szerzej nie rozciagamy kafelkow */
 #define DESK_TILE_H    5    /* ramka + 3 wiersze tresci */
@@ -97,8 +98,6 @@ static void desk_top_bar(time_t now)
     static const char *dni[7] = {L_DESK_DAYS};
     char right[128];
     struct tm *t = localtime(&now);
-    const char *menu[] = {L_DESK_MENU_DESK, L_DESK_MENU_NEW, L_DESK_MENU_SENSOR,
-                          L_DESK_MENU_EVENTS, L_DESK_MENU_RTLOG, L_DESK_MENU_LOGOUT};
     snprintf(right, sizeof(right), L_DESK_BAR_RIGHT, konto_operator(),
              dni[t->tm_wday], t->tm_mday, t->tm_mon + 1, t->tm_year + 1900,
              t->tm_hour, t->tm_min, t->tm_sec);
@@ -109,7 +108,6 @@ static void desk_top_bar(time_t now)
         term_printf(0, MX_MAX - (int)strlen(right) - (int)strlen(nowe) - 1,
                     TV_BAR_ALARM, "%s", nowe);
     }
-    tv_menu(menu, (int)(sizeof(menu) / sizeof(menu[0])), 0);
 }
 
 /* Najnowsze zdarzenie, gdy baner ma byc widoczny; inaczej NULL. */
@@ -126,8 +124,9 @@ static void desk_bottom_bar(time_t now, int n)
     const struct pow_zdarzenie *z = desk_banner_event(now);
     char line[160], apps[32];
     if (z == NULL) {
-        const char *items[] = {L_DESK_ST_ESC, apps, L_DESK_ST_TAB, L_DESK_ST_ENTER,
-                               L_DESK_ST_NEW, L_DESK_ST_EVENTS, L_DESK_ST_LOGOUT};
+        const char *items[] = {L_DESK_ST_ESC, L_DESK_ST_HELP, L_DESK_ST_MENU, apps,
+                               L_DESK_ST_TAB, L_DESK_ST_ENTER, L_DESK_ST_NEW,
+                               L_DESK_ST_EVENTS, L_DESK_ST_LOGOUT};
         snprintf(apps, sizeof(apps), L_DESK_ST_APPS, n);
         tv_status(items, (int)(sizeof(items) / sizeof(items[0])));
         return;
@@ -240,8 +239,8 @@ static void desk_icons(int y, int x0, int width, const struct desktop_app apps[]
     gap = (inner - n * (w + 1)) / (n + 1);
     if (gap < 1) { gap = 1; w = (inner - (n + 1)) / n - 1; }
     for (i = 0, x = x0 + 2 + gap; i < n; i++, x += w + 1 + gap) {
-        snprintf(label, sizeof(label), "~%d~ %s", i + 1, apps[i].label);
-        if (tv_dl(label) > w - 2) snprintf(label, sizeof(label), "%s", apps[i].label);
+        /* za dluga etykieta: obcieta, numer zostaje */
+        snprintf(label, sizeof(label), "~%d~ %.*s", i + 1, w - 4 > 0 ? w - 4 : 0, apps[i].label);
         tv_przycisk(y + 2, x, w, label, i == sel, 0, TV_ACC);
     }
     if (sel >= 0 && sel < n) {
@@ -249,6 +248,57 @@ static void desk_icons(int y, int x0, int width, const struct desktop_app apps[]
         snprintf(opis, sizeof(opis), L_DESK_SELECTED, apps[sel].descr);
         term_printf(y + 4, x0 + 2, TV_ACC, "%-*.*s", inner, inner, opis);
     }
+}
+
+/* ---------------- menu (tv_menu.h) ---------------------------------- */
+
+/* Kody pozycji menu: klawisze akcji pulpitu (jak nacisniete) albo okna
+   pomocy. */
+#define DESK_KOD_HELP  0x1001
+#define DESK_KOD_ABOUT 0x1002
+#define DESK_MENU_N    4
+#define DESK_APPS_MAX  9
+
+static const struct tvm_pozycja desk_m_system[] = {
+    {L_DESK_MI_NEW, "N", 'n'},
+    {L_DESK_MI_SENSOR, "S", 's'},
+    {NULL, NULL, TVM_SEPARATOR},
+    {L_DESK_MI_LOGOUT, "W", 'w'},
+    {L_DESK_MI_QUIT, "Esc", Esc},
+};
+static const struct tvm_pozycja desk_m_view[] = {
+    {L_DESK_MI_EVENTS, "Z", 'z'},
+    {L_DESK_MI_RTLOG, "H", 'h'},
+    {NULL, NULL, TVM_SEPARATOR},
+    {L_DESK_MI_REFRESH, "R", 'r'},
+};
+static const struct tvm_pozycja desk_m_help[] = {
+    {L_DESK_MI_KEYS, "F1", DESK_KOD_HELP},
+    {L_DESK_MI_ABOUT, NULL, DESK_KOD_ABOUT},
+};
+static struct tvm_pozycja desk_m_apps[DESK_APPS_MAX];
+static char desk_m_apps_txt[DESK_APPS_MAX][48];
+static struct tvm_menu desk_menu[DESK_MENU_N];
+static int desk_nm = 0;     /* 0 - menu jeszcze nie zbudowane */
+
+#define DESK_N(t) ((int)(sizeof(t) / sizeof(t[0])))
+
+/* Menu Aplikacje zalezy od listy aplikacji (rola operatora). */
+static void desk_menu_buduj(const struct desktop_app apps[], int n)
+{
+    int i;
+    if (n > DESK_APPS_MAX) n = DESK_APPS_MAX;
+    for (i = 0; i < n; i++) {
+        snprintf(desk_m_apps_txt[i], sizeof(desk_m_apps_txt[i]), "~%d~ %s", i + 1, apps[i].label);
+        desk_m_apps[i].tekst = desk_m_apps_txt[i];
+        desk_m_apps[i].skrot = NULL;
+        desk_m_apps[i].kod = '1' + i;
+    }
+    desk_menu[0] = (struct tvm_menu){L_DESK_M_SYSTEM, desk_m_system, DESK_N(desk_m_system)};
+    desk_menu[1] = (struct tvm_menu){L_DESK_M_APPS, desk_m_apps, n};
+    desk_menu[2] = (struct tvm_menu){L_DESK_M_VIEW, desk_m_view, DESK_N(desk_m_view)};
+    desk_menu[3] = (struct tvm_menu){L_DESK_M_HELP, desk_m_help, DESK_N(desk_m_help)};
+    desk_nm = DESK_MENU_N;
 }
 
 /* Rysuje caly pulpit (bez term_flush). */
@@ -261,6 +311,7 @@ static void desk_draw(const struct desktop_app apps[], int n, int sel, time_t no
 
     desk_collect(&d, now);
     desk_top_bar(now);
+    if (desk_nm > 0) tvm_pasek(desk_menu, desk_nm, -1);
     tv_pulpit(TV_Y0, MY_MAX - 1);
     /* tresc (kafelki, odstep, ikony z opisem) wysrodkowana w pionie */
     y = TV_Y0 + (MY_MAX - TV_Y0 - DESK_CONTENT_H) / 2;
@@ -380,6 +431,56 @@ static void desk_rtlog(const struct desktop_app apps[], int n, int sel)
     if (ch == SPEC) GET_char();
 }
 
+/* Okno z tekstem (pomoc, o programie) nad pulpitem odswiezanym pod spodem. */
+static const char *desk_tekst_tytul;
+static const char *const *desk_tekst_w;
+static int desk_tekst_n;
+
+static void desk_tekst_draw(int wymus)
+{
+    static time_t ostatnio = 0;
+    char *w[16];
+    time_t now = time(NULL);
+    int i, n = desk_tekst_n, width = 0, xp, yp = TV_Y0 + 1;
+
+    if (!wymus && now == ostatnio) return;
+    ostatnio = now;
+    desk_draw(desk_apps_cur, desk_n_cur, desk_sel_cur, now);
+    if (n > 14) n = 14;
+    for (i = 0; i < n; i++) {
+        w[i] = (char *)desk_tekst_w[i];
+        if ((int)strlen(w[i]) > width) width = (int)strlen(w[i]);
+    }
+    w[n] = "<Esc>";
+    width += 5;
+    if (width > MX_MAX - 7) width = MX_MAX - 7;
+    xp = (MX_MAX + 1 - width) / 2;
+    ui_rysuj_okno(yp, xp, yp + n + 2, xp + width, (char *)desk_tekst_tytul, w, n + 1, -1, 2);
+    term_flush();
+}
+
+static void desk_tekst(const char *tytul, const char *const w[], int n)
+{
+    int ch;
+    desk_tekst_tytul = tytul;
+    desk_tekst_w = w;
+    desk_tekst_n = n;
+    ch = ui_czekaj_klawisz(desk_tekst_draw);
+    if (ch == SPEC) GET_char();
+}
+
+static void desk_help(void)
+{
+    static const char *const w[] = {L_DESK_HELP_LINES};
+    desk_tekst(L_DESK_HELP_TITLE, w, DESK_N(w));
+}
+
+static void desk_about(void)
+{
+    static const char *const w[] = {L_DESK_ABOUT_LINES};
+    desk_tekst(L_DESK_ABOUT_TITLE, w, DESK_N(w));
+}
+
 /* Szybkie akcje: klawisz obsluzony -> 1, wylogowanie -> DESKTOP_LOGOUT. */
 static int desk_action(int key, const struct desktop_app apps[], int n, int sel)
 {
@@ -417,6 +518,7 @@ int desktop_run(const struct desktop_app apps[], int n, int sel)
 
     if (desk_start == 0) desk_start = time(NULL);
     if (sel < 0 || sel >= n) sel = 0;
+    desk_menu_buduj(apps, n);
     desktop_active = 1;
     setcursor(nocursor);
     for (;;) {
@@ -447,6 +549,33 @@ int desktop_run(const struct desktop_app apps[], int n, int sel)
             force = 1;
             if (key == Esc) continue;
         }
+        if (key == SPEC) {
+            int kod = GET_char(), nr = -1;
+            desk_apps_cur = apps; desk_n_cur = n; desk_sel_cur = sel;
+            if (kod == TVM_F10) nr = 0;
+            else if (tvm_alt_litera(kod)) nr = tvm_menu_litery(desk_menu, desk_nm, tvm_alt_litera(kod));
+            if (kod == TVM_F1) { desk_help(); force = 1; continue; }
+            if (nr >= 0) {
+                key = tvm_uruchom(desk_menu, desk_nm, nr, desk_tlo);
+                force = 1;
+                if (key == DESK_KOD_HELP) { desk_help(); continue; }
+                if (key == DESK_KOD_ABOUT) { desk_about(); continue; }
+                if (key < 0) continue;      /* menu zamkniete bez wyboru */
+                /* kod pozycji: dalej jak nacisniety klawisz */
+            } else {
+                switch (kod) {
+                case LEFT:
+                case UP:   sel = (sel + n - 1) % n; break;
+                case FFR:
+                case DOWN: sel = (sel + 1) % n; break;
+                case Home: sel = 0; break;
+                case End:  sel = n - 1; break;
+                default:   continue;
+                }
+                desk_render(apps, n, sel, now);
+                continue;
+            }
+        }
         if (key == Esc) break;
         if (key == CR || key == NLCR) { result = sel; break; }
         if (key >= '1' && key < '1' + n) { result = key - '1'; break; }
@@ -456,17 +585,6 @@ int desktop_run(const struct desktop_app apps[], int n, int sel)
             if (a == DESKTOP_LOGOUT) { result = DESKTOP_LOGOUT; break; }
             if (a) { force = 1; continue; }
         }
-        if (key != SPEC) continue;
-        switch (GET_char()) {
-        case LEFT:
-        case UP:   sel = (sel + n - 1) % n; break;
-        case FFR:
-        case DOWN: sel = (sel + 1) % n; break;
-        case Home: sel = 0; break;
-        case End:  sel = n - 1; break;
-        default:   continue;
-        }
-        desk_render(apps, n, sel, now);
     }
     desktop_active = 0;
     tv_tlo(L_TV_APP_TITLE); /* aplikacje rysuja okna na pustym pulpicie */

@@ -44,8 +44,8 @@ szare. Zaznaczony przycisk jest czarny i oznaczony `▶`.
 Po zalogowaniu widoczny jest **pulpit** - ekran główny systemu:
 
 - górny pasek: nazwa systemu, operator, dzień tygodnia, data i zegar,
-- pasek menu z klawiszami akcji: `N` nowy budzik, `S` czujnik IoT,
-  `Z` zdarzenia, `H` historia (dziennik) RT, `W` wylogowanie,
+- pasek menu z rozwijanymi listami (opis niżej): `System`, `Aplikacje`,
+  `Widok`, `Pomoc`,
 - cztery kafelki (okna na pulpicie) odświeżane co sekundę:
   - `BUDZIKI` - liczba aktywnych budzików i najbliższy z nich z odliczaniem,
   - `HARMONOGRAM RT` - aktywne zadania, kolejka i alarmy (alarm na czerwono),
@@ -68,6 +68,23 @@ Po zalogowaniu widoczny jest **pulpit** - ekran główny systemu:
 Na pulpicie: strzałki lub `Tab` - wybór przycisku, `Enter` - otwarcie, `1`-`3` (administrator `1`-`5`) -
 otwarcie od razu, `Esc` - zakończenie pracy. Po powrocie z aplikacji zaznaczenie
 zostaje na niej, więc `Enter` otwiera ją ponownie.
+
+**Menu.** `F10` otwiera menu `System`, `Alt+litera` - menu z tą literą
+(`Alt+S` System, `Alt+A` Aplikacje, `Alt+W` Widok, `Alt+P` Pomoc). Strzałki
+lewo/prawo zmieniają menu, góra/dół - pozycję, `Enter` albo czerwona litera
+pozycji wybiera, `Esc` zamyka. Z prawej strony pozycji widać jej skrót na
+pulpicie.
+
+| Menu | Pozycje |
+|---|---|
+| `System` | Nowy budzik (`N`), Czujnik IoT wł/wył (`S`), Wyloguj (`W`), Koniec pracy (`Esc`) |
+| `Aplikacje` | aplikacje z panelu `APLIKACJE` (`1`-`5`) |
+| `Widok` | Zdarzenia (`Z`), Dziennik RT (`H`), Odśwież (`R`) |
+| `Pomoc` | Klawisze (`F1`), O programie |
+
+`F1` na pulpicie pokazuje okno z listą klawiszy.
+
+![Rozwinięte menu System](screenshots/menu.png)
 
 Szybkie akcje bez wchodzenia do aplikacji:
 

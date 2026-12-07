@@ -107,6 +107,7 @@ set(STUDSYS_COMMON_SOURCES
     sensor_sim.c
     sparkline.c
     tv.c
+    tv_menu.c
     powiadom.c
     rtlog.c
     konta.c
