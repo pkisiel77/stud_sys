@@ -342,6 +342,9 @@ int term_stop(void)
     return stop_requested != 0;
 }
 
+/* Ile ms GET_char() czeka na dalsze bajty surowej sekwencji po ESC. */
+#define ESC_SEKW_MS 100
+
 int GET_char(void)
 {
     static int pending_scan_code = -1;
@@ -377,13 +380,17 @@ int GET_char(void)
         return -1;
     }
 
-    /* Fallback for raw ESC sequences sent by some terminals. */
+    /* Fallback for raw ESC sequences sent by some terminals. Gdy keypad()
+       nie zlozyl sekwencji w ESCDELAY (wolny terminal, ssh, telnet,
+       obciazenie), reszta "ESC [ A" przychodzi osobno: czekamy na nia
+       ESC_SEKW_MS, a nie timeout(0) - inaczej strzalka dawala samo Esc
+       i znaki "[A" (issue #84). */
     if (ch == 27)
     {
         int ch2;
         int ch3;
 
-        timeout(0);
+        timeout(ESC_SEKW_MS);
         ch2 = getch();
         /* Alt+litera (Esc i litera naraz): SPEC + kod skaningowy jak
            w DOS. "Esc O" to poczatek sekwencji klawiszy (SS3). */
@@ -412,7 +419,7 @@ int GET_char(void)
             ungetch(ch2);
             return 27;
         }
-        if (ch2 != '[')
+        if (ch2 != '[' && ch2 != 'O')
         {
             if (ch2 != ERR) ungetch(ch2);
             timeout(50);
@@ -427,7 +434,7 @@ int GET_char(void)
         case 'B': mapped = 80; break; /* DOWN */
         case 'C': mapped = 77; break; /* RIGHT */
         case 'D': mapped = 75; break; /* LEFT */
-        case 'Z': mapped = 15; break; /* Shift+Tab */
+        case 'Z': if (ch2 == '[') mapped = 15; break; /* Shift+Tab */
         default: break;
         }
         if (mapped >= 0)
