@@ -22,20 +22,26 @@ from typing import NoReturn
 import pyte
 
 COLS, ROWS = 100, 36
+TXT_CUR = {}   # teksty biezacego jezyka (dla Program.quit)
 KEYS = {"ENTER": b"\r", "ESC": b"\x1b", "TAB": b"\t", "BS": b"\x7f", "DOWN": b"\x1b[B", "UP": b"\x1b[A",
-        "RIGHT": b"\x1b[C", "F1": b"\x1bOP", "F10": b"\x1b[21~"}
+        "RIGHT": b"\x1b[C", "F1": b"\x1bOP", "F10": b"\x1b[21~", "BTAB": b"\x1b[Z",
+        "F6": b"\x1b[17~", "ALT_F3": b"\x1b[1;3R"}
 
 TXT = {
     "PL": {"login": "LOGOWANIE", "ikony3": "1-3 Otworz", "ikony5": "1-5 Otworz", "o_systemie": "O systemie", "info": "Zlecenia w agendzie", "mqtt": "MQTT PUBLISHER", "zle_haslo": "Bledny operator lub haslo (proba 1 z 3)", "blokada": "Za duzo nieudanych prob", "operator": "Operator: student (operator)", "menu": "PULPIT", "budzik": "Budzik", "kafel": "Najblizszy: ", "iot_on": "Wartosc:", "iot_off": "Czujnik wylaczony", "pow_on": "Czujnik IoT wlaczony", "pasek": "Esc Koniec", "dziennik": "ZDARZENIA", "rtlog": "DZIENNIK HARMONOGRAMU RT", "rt_dodano": "+ dodano", "lista": "LISTA BUDZIKOW",
            "dodaj": "+++ Dodaj nowy budzik +++", "nowy": "Wpisz do agendy",
            "usun": "Usun budzik", "stan": "STAN SYSTEMU", "zad_ok": "Plik zadan: dodano 1",
            "m_nowy": "Nowy budzik...", "m_widok": "Dziennik RT", "alt_pomoc": "p", "m_o": "o",
-           "o_prog": "O PROGRAMIE", "klawisze": "KLAWISZE"},
+           "o_prog": "O PROGRAMIE", "klawisze": "KLAWISZE",
+           "koniec": "Zakonczyc prace systemu?", "kafel_budz": "BUDZIKI  [N] NOWY",
+           "alt_okno": "o", "m_wszystkie": "w"},
     "EN": {"login": "LOGIN", "ikony3": "1-3 Open", "ikony5": "1-5 Open", "o_systemie": "About", "info": "Agenda tasks", "mqtt": "MQTT PUBLISHER", "zle_haslo": "Wrong operator or password (try 1 of 3)", "blokada": "Too many failed attempts", "operator": "Operator: student (operator)", "menu": "DESKTOP", "budzik": "Alarm", "kafel": "Next: ", "iot_on": "Value:", "iot_off": "Sensor is off", "pow_on": "IoT sensor started", "pasek": "Esc Quit", "dziennik": "EVENTS", "rtlog": "RT SCHEDULER LOG", "rt_dodano": "+ added", "lista": "ALARM LIST",
            "dodaj": "+++ Add new alarm +++", "nowy": "Save to agenda",
            "usun": "Delete alarm", "stan": "SYSTEM STATUS", "zad_ok": "Task file: 1 added",
            "m_nowy": "New alarm...", "m_widok": "RT log", "alt_pomoc": "h", "m_o": "a",
-           "o_prog": "ABOUT", "klawisze": "KEYS"},
+           "o_prog": "ABOUT", "klawisze": "KEYS",
+           "koniec": "Exit the system?", "kafel_budz": "ALARMS  [N] NEW",
+           "alt_okno": "w", "m_wszystkie": "a"},
 }
 
 
@@ -96,6 +102,12 @@ class Program:
         os.write(self.fd, b"\x1b" + letter.encode())  # Esc i litera naraz
         self.pump(settle)
 
+    def quit(self):
+        """Esc na pulpicie: dialog potwierdzenia, Enter - Tak."""
+        self.key("ESC")
+        self.wait_for(TXT_CUR["koniec"])
+        self.key("ENTER")
+
     def type(self, text):
         for ch in text:
             os.write(self.fd, ch.encode())
@@ -132,6 +144,7 @@ def fail(msg, prog=None) -> NoReturn:
 def main():
     binary, lang = os.path.abspath(sys.argv[1]), sys.argv[2].upper()
     t = TXT[lang]
+    TXT_CUR.update(t)
     home = tempfile.mkdtemp(prefix="stud_sys_ui_")
     plik = os.path.join(home, ".stud_sys_budz.dat")
     prog = Program(binary, home)
@@ -253,7 +266,7 @@ def main():
     prog = Program(binary, home)
     try:
         prog.wait_for(t["login"])
-        prog.key("TAB")
+        prog.key("BTAB")              # Shift+Tab: z hasla do pola operatora
         prog.type("admin")            # pierwszy znak zastepuje "student"
         prog.key("ENTER")
         prog.type("admin")
@@ -294,18 +307,33 @@ def main():
         prog.wait_for(t["stan"])
         prog.key("ESC")
         prog.wait_for(t["ikony5"])
+        # okna: Alt+1 - kafelek budzikow, Alt+F3 zamyka, Okno -> Pokaz wszystkie
+        prog.wait_for(t["kafel_budz"])
+        prog.alt("1")
+        prog.key("ALT_F3")
+        prog.wait_gone(t["kafel_budz"])
+        prog.key("F6")
+        prog.alt(t["alt_okno"])
+        prog.type(t["m_wszystkie"])
+        prog.wait_for(t["kafel_budz"])
+        # Esc: dialog Tak/Nie - Tab na Nie, Enter zostaje na pulpicie
         prog.key("ESC")
+        prog.wait_for(t["koniec"])
+        prog.key("TAB")
+        prog.key("ENTER")
+        prog.wait_gone(t["koniec"])
+        prog.quit()
         status = prog.wait_exit()
         if status is None or not os.WIFEXITED(status) or os.WEXITSTATUS(status) != 0:
             fail(f"admin: zly kod wyjscia: {status}", prog)
     finally:
         prog.kill()
 
-    # admin: Tab do pola operatora, 3 bledne hasla -> koniec pracy
+    # admin: strzalka w gore do pola operatora, 3 bledne hasla -> koniec pracy
     prog = Program(binary, home)
     try:
         prog.wait_for(t["login"])
-        prog.key("TAB")
+        prog.key("UP")
         prog.type("admin")
         prog.key("ENTER")
         for _ in range(3):
@@ -342,7 +370,7 @@ def main():
         prog.wait_for(t["zad_ok"])
         prog.wait_for("zadania[1].godzina")
         prog.key("ESC")
-        prog.key("ESC")
+        prog.quit()
         status = prog.wait_exit()
         if status is None or not os.WIFEXITED(status) or os.WEXITSTATUS(status) != 0:
             fail(f"zadania: zly kod wyjscia: {status}", prog)

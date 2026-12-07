@@ -351,6 +351,21 @@
 #define L_DESK_M_APPS       "~A~pps"
 #define L_DESK_M_VIEW       "~V~iew"
 #define L_DESK_M_HELP       "~H~elp"
+#define L_DESK_M_WINDOW     "~W~indow"
+#define L_DESK_MI_NEXT      "~N~ext window"
+#define L_DESK_MI_PREV      "~P~revious window"
+#define L_DESK_MI_CLOSE     "~C~lose window"
+#define L_DESK_MI_ALL       "Show ~a~ll windows"
+#define L_DESK_WIN_1        "~1~ Alarms"
+#define L_DESK_WIN_2        "~2~ RT scheduler"
+#define L_DESK_WIN_3        "~3~ IoT sensor"
+#define L_DESK_WIN_4        "~4~ System"
+#define L_DESK_WIN_5        "~5~ Applications"
+#define L_DESK_ST_WINDOW    "~F6~ Window"
+#define L_DESK_QUIT_TITLE   "EXIT"
+#define L_DESK_QUIT_Q       "Exit the system?"
+#define L_BTN_YES           "~Y~es"
+#define L_BTN_NO            "~N~o"
 #define L_DESK_MI_NEW       "~N~ew alarm..."
 #define L_DESK_MI_SENSOR    "IoT ~s~ensor on/off"
 #define L_DESK_MI_LOGOUT    "Log ~o~ut"
@@ -363,6 +378,9 @@
 #define L_DESK_HELP_TITLE   "KEYS"
 #define L_DESK_HELP_LINES \
     "F10, Alt+letter   menu (arrows, Enter, Esc)", \
+    "F6, Alt+1..5      next window / window 1-5", \
+    "Alt+F3            close window (tile)", \
+    "Enter on a tile   tile action (N, H, S, W)", \
     "1-5, Enter        open application", \
     "Tab, arrows       select application", \
     "N  new alarm      S  IoT sensor on/off", \
@@ -494,6 +512,21 @@
 #define L_DESK_M_APPS       "~A~plikacje"
 #define L_DESK_M_VIEW       "~W~idok"
 #define L_DESK_M_HELP       "~P~omoc"
+#define L_DESK_M_WINDOW     "~O~kno"
+#define L_DESK_MI_NEXT      "~N~astepne okno"
+#define L_DESK_MI_PREV      "~P~oprzednie okno"
+#define L_DESK_MI_CLOSE     "~Z~amknij okno"
+#define L_DESK_MI_ALL       "Pokaz ~w~szystkie okna"
+#define L_DESK_WIN_1        "~1~ Budziki"
+#define L_DESK_WIN_2        "~2~ Harmonogram RT"
+#define L_DESK_WIN_3        "~3~ Czujnik IoT"
+#define L_DESK_WIN_4        "~4~ System"
+#define L_DESK_WIN_5        "~5~ Aplikacje"
+#define L_DESK_ST_WINDOW    "~F6~ Okno"
+#define L_DESK_QUIT_TITLE   "KONIEC PRACY"
+#define L_DESK_QUIT_Q       "Zakonczyc prace systemu?"
+#define L_BTN_YES           "~T~ak"
+#define L_BTN_NO            "~N~ie"
 #define L_DESK_MI_NEW       "~N~owy budzik..."
 #define L_DESK_MI_SENSOR    "~C~zujnik IoT wl/wyl"
 #define L_DESK_MI_LOGOUT    "~W~yloguj"
@@ -506,6 +539,9 @@
 #define L_DESK_HELP_TITLE   "KLAWISZE"
 #define L_DESK_HELP_LINES \
     "F10, Alt+litera   menu (strzalki, Enter, Esc)", \
+    "F6, Alt+1..5      nastepne okno / okno 1-5", \
+    "Alt+F3            zamkniecie okna (kafelka)", \
+    "Enter na kafelku  akcja kafelka (N, H, S, W)", \
     "1-5, Enter        otwarcie aplikacji", \
     "Tab, strzalki     wybor aplikacji", \
     "N  nowy budzik    S  czujnik IoT wl/wyl", \

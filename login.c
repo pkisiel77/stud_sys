@@ -5,18 +5,22 @@
 #include "konta.h"
 #include "login.h"
 #include "tv.h"
+#include "tv_menu.h"
 
 #define LOG_W 52        /* szerokosc dialogu logowania */
 #define LOG_H 14
 #define LOG_FIELD_W (KONTO_LOGIN + 3)
 #define LOG_BTN_W 12
+#define LOG_POLA 4          /* operator, haslo, OK, Anuluj */
+#define LOG_POLE_OK 2
+#define LOG_POLE_ANULUJ 3
 
 int login_active = 0;
 
 struct login_stan {
     char login[KONTO_LOGIN];
     char haslo[KONTO_HASLO];
-    int pole;           /* 0 - operator, 1 - haslo */
+    int pole;           /* fokus: 0 operator, 1 haslo, 2 OK, 3 Anuluj (Tab) */
     int proby;          /* nieudane proby */
     int blad;           /* != 0: pokaz komunikat o blednym hasle */
     int swieze;         /* pierwszy znak w polu zastepuje stara wartosc */
@@ -76,8 +80,9 @@ static void log_draw(const struct login_stan *s, time_t now)
     }
     tv_srodek(y0 + 9, x + 2, inner, TV_DLG, L_LOGIN_DEMO);
     bx = x + (w - 2 * LOG_BTN_W - 3) / 2;
-    tv_przycisk(y0 + 11, bx, LOG_BTN_W, L_LOGIN_BTN_OK, 0, 1, TV_DLG);
-    tv_przycisk(y0 + 11, bx + LOG_BTN_W + 3, LOG_BTN_W, L_LOGIN_BTN_CANCEL, 0, 0, TV_DLG);
+    tv_przycisk(y0 + 11, bx, LOG_BTN_W, L_LOGIN_BTN_OK, s->pole == LOG_POLE_OK, 1, TV_DLG);
+    tv_przycisk(y0 + 11, bx + LOG_BTN_W + 3, LOG_BTN_W, L_LOGIN_BTN_CANCEL,
+                s->pole == LOG_POLE_ANULUJ, 0, TV_DLG);
     log_status();
 }
 
@@ -129,14 +134,18 @@ int login_run(void)
         if (key < 0) continue;
         if (key == Esc) break;
         if (key == TAB) {
-            s.pole ^= 1;
+            s.pole = (s.pole + 1) % LOG_POLA;
             s.swieze = 1;
         } else if (key == SPEC) {
             int scan = GET_char();
-            if (scan != UP && scan != DOWN && scan != SHIFT_TAB) continue;
-            s.pole ^= 1;
+            if (scan == DOWN || scan == FFR) s.pole = (s.pole + 1) % LOG_POLA;
+            else if (scan == UP || scan == LEFT || scan == SHIFT_TAB || scan == TVM_SHIFT_TAB)
+                s.pole = (s.pole + LOG_POLA - 1) % LOG_POLA;
+            else if (scan == TVM_ALT_F3) break;
+            else continue;
             s.swieze = 1;
         } else if (key == CR || key == NLCR) {
+            if (s.pole == LOG_POLE_ANULUJ) break;
             if (s.pole == 0) {
                 s.pole = 1;
                 s.swieze = 1;
@@ -146,6 +155,7 @@ int login_run(void)
                 s.proby++;
                 s.blad = 1;
                 s.haslo[0] = '\0';
+                s.pole = 1;             /* z przycisku OK: z powrotem do hasla */
                 if (s.proby >= LOGIN_PROBY) {
                     log_draw(&s, now);
                     tv_srodek(MY_MAX, 0, MX_MAX, TV_ALARM, L_LOGIN_LOCKED);
@@ -153,10 +163,10 @@ int login_run(void)
                     break;
                 }
             }
-        } else if (key == BS) {
+        } else if (key == BS && s.pole < LOG_POLE_OK) {
             log_usun(s.pole == 0 ? s.login : s.haslo);
             s.swieze = 0;
-        } else if (key >= ' ' && key < 127) {
+        } else if (key >= ' ' && key < 127 && s.pole < LOG_POLE_OK) {
             char *buf = s.pole == 0 ? s.login : s.haslo;
             if (s.swieze) buf[0] = '\0';
             s.swieze = 0;

@@ -78,6 +78,7 @@ enum term_znak {
 };
 void term_znak(int y, int x, int znak, int ile, unsigned int attr);
 int  term_unicode(void);    /* != 0: terminal w UTF-8 */
+int  term_stop(void);       /* != 0: przerwanie (SIGINT/SIGTERM), GET_char() daje juz tylko Esc */
 
 /* Cien okna jak w Turbo Vision: 2 kolumny z prawej i 1 wiersz pod oknem
    dostaja ciemny kolor, znaki pod spodem zostaja. */

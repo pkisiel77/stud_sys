@@ -31,6 +31,7 @@
 #define TV_WIN_SEL     (TERM_BLACK | TERM_CYAN_BG)
 #define TV_WIN_CHART   (TERM_CYAN | MTERM_HILIGHT | TERM_BLUE_BG)
 #define TV_WIN_ALARM   (TERM_WHITE | MTERM_HILIGHT | TERM_RED_BG)
+#define TV_WIN_ICON    (TERM_GREEN | MTERM_HILIGHT | TERM_BLUE_BG)
 
 /* dialogi i formularze: niebieskie jak okna */
 #define TV_DLG         (TERM_WHITE | TERM_BLUE_BG)
@@ -41,6 +42,8 @@
 /* panel wyrozniony: czerwony z zolta ramka */
 #define TV_ACC         (TERM_WHITE | MTERM_HILIGHT | TERM_RED_BG)
 #define TV_ACC_FRAME   (TERM_YELLOW | MTERM_HILIGHT | TERM_RED_BG)
+#define TV_ACC_PASSIVE (TERM_WHITE | TERM_RED_BG)
+#define TV_ACC_ICON    (TERM_GREEN | MTERM_HILIGHT | TERM_RED_BG)
 
 #define TV_INPUT       (TERM_BLACK | TERM_CYAN_BG)
 
@@ -91,15 +94,17 @@ void tv_status_aplikacji(void);
 void tv_tlo(const char *tytul);
 
 /* Niebieskie okno: wnetrze w kolorze wnetrze, podwojna ramka (aktywne
-   != 0: jasna), tytul "[ TYTUL ]" z lewej, cien; nr > 0: numer okna. */
+   != 0: jasna, z ikona zamkniecia [■]), tytul "[ TYTUL ]" z lewej, cien;
+   nr > 0: numer okna (Alt+nr). */
 void tv_okno(int yp, int xp, int ym, int xm, const char *tytul, int nr,
              int aktywne, unsigned int wnetrze);
 
 /* Dialog: jak aktywne okno, wnetrze TV_DLG. */
 void tv_dialog(int yp, int xp, int ym, int xm, const char *tytul);
 
-/* Panel wyrozniony: czerwone wnetrze TV_ACC, zolta podwojna ramka. */
-void tv_panel(int yp, int xp, int ym, int xm, const char *tytul);
+/* Panel wyrozniony: czerwone wnetrze TV_ACC, podwojna ramka (aktywny:
+   zolta z [■], nieaktywny: biala); nr > 0: numer okna. */
+void tv_panel(int yp, int xp, int ym, int xm, const char *tytul, int nr, int aktywne);
 
 /* Szary przycisk o szerokosci w (bez cienia) na tle tlo (kolor
    wnetrza okna); etykieta ze znacznikami wysrodkowana. Czarny cien

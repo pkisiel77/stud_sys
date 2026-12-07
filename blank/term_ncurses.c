@@ -337,6 +337,11 @@ void m_gotoxy(int x, int y)
     move(y, x);
 }
 
+int term_stop(void)
+{
+    return stop_requested != 0;
+}
+
 int GET_char(void)
 {
     static int pending_scan_code = -1;
@@ -382,6 +387,13 @@ int GET_char(void)
         ch2 = getch();
         /* Alt+litera (Esc i litera naraz): SPEC + kod skaningowy jak
            w DOS. "Esc O" to poczatek sekwencji klawiszy (SS3). */
+        if (ch2 >= '0' && ch2 <= '9')
+        {
+            /* Alt+1..9 = 120..128, Alt+0 = 129 (DOS) */
+            timeout(50);
+            pending_scan_code = ch2 == '0' ? 129 : 120 + (ch2 - '1');
+            return 0;
+        }
         if (ch2 != ERR && ch2 != 'O' && ch2 < 128 && isalpha(ch2))
         {
             static const char *rzedy[3] = {"qwertyuiop", "asdfghjkl", "zxcvbnm"};
@@ -415,6 +427,7 @@ int GET_char(void)
         case 'B': mapped = 80; break; /* DOWN */
         case 'C': mapped = 77; break; /* RIGHT */
         case 'D': mapped = 75; break; /* LEFT */
+        case 'Z': mapped = 15; break; /* Shift+Tab */
         default: break;
         }
         if (mapped >= 0)
@@ -451,6 +464,9 @@ int GET_char(void)
     case KEY_F(10): mapped = 68; break;
     case KEY_F(11): mapped = 69; break;
     case KEY_F(12): mapped = 70; break;
+    case KEY_F(18): mapped = 89; break;  /* Shift+F6 */
+    case KEY_F(51): mapped = 106; break; /* Alt+F3 (xterm: kf49.. = Alt) */
+    case KEY_BTAB:  mapped = 15; break;  /* Shift+Tab */
     case '\n':
     case '\r':      return 13;
     case KEY_BACKSPACE:

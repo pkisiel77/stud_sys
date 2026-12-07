@@ -27,7 +27,9 @@ Status line na dole podpowiada klawisze (klawisz na czerwono).
 Strzałki / `Tab` - wybór, `Enter` - otwarcie, `1`-`3` - skrót,
 `N` - nowy budzik, `S` - czujnik wł./wył., `R` - przerysowanie, `Z` - zdarzenia,
 `H` - dziennik harmonogramu RT, `W` - wylogowanie,
-`Esc` - zakończenie pracy.
+`Esc` - zakończenie pracy (potwierdzenie `Tak`/`Nie`).
+Okna: `F6` / `Shift+F6` - następne / poprzednie, `Alt+1`..`5` - okno o numerze,
+`Alt+F3` - zamknięcie kafelka, `Enter` na kafelku - jego akcja.
 
 ## Klawisze
 
