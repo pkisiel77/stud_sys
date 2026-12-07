@@ -12,7 +12,9 @@
  *     {"typ": "czujnik", "nazwa": "Temp hala", "progi": [12, 28],
  *      "harmonogram": {"tryb": "staly", "interwal_s": 1}},
  *     {"typ": "mqtt", "nazwa": "Do brokera", "broker": "localhost",
- *      "topic": "stud_sys", "zrodlo": "Temp hala"}]}
+ *      "topic": "stud_sys", "zrodlo": "Temp hala"},
+ *     {"typ": "regula", "nazwa": "Za goraco", "zadanie": "Temp hala",
+ *      "warunek": ">", "prog": 28, "akcja": "powiadom"}]}
  *
  * Walidacja jest scisla: nieznany klucz, zly typ wartosci albo wartosc
  * spoza zakresu to blad, a zadanie z bledem jest pomijane (pozostale
@@ -27,7 +29,7 @@
 #define ZAD_MQTT_BROKER 128 /* jak struct mqtt_cfg (mqtt_pub.h) */
 #define ZAD_MQTT_TOPIC   64
 
-enum zad_typ { ZAD_BUDZIK, ZAD_CZUJNIK, ZAD_MQTT };
+enum zad_typ { ZAD_BUDZIK, ZAD_CZUJNIK, ZAD_MQTT, ZAD_REGULA };
 
 struct zad_harmonogram {
     char tryb;          /* 'p' staly, 's' seria, 't' jednorazowe */
@@ -54,6 +56,12 @@ struct zadanie_def {
             char topic[ZAD_MQTT_TOPIC];
             char zrodlo[ZAD_NAZWA_RT];  /* nazwa zadania; "" - wszystkie */
         } mqtt;
+        struct {
+            char zadanie[ZAD_NAZWA_RT]; /* zadanie, ktorego wartosc sprawdza */
+            char op;                    /* '>' '<' 'g' (>=) 'l' (<=) jak reguly.h */
+            char akcja;                 /* 'p' powiadom, 'z' zatrzymaj */
+            float prog;
+        } regula;
     } p;
 };
 
@@ -82,8 +90,9 @@ int zadania_sprawdz(const char *sciezka);
 const char *zadania_sciezka_domyslna(void);
 
 /* Wstawia zadania do agendy. Pomijane - *pominiete (moze byc NULL): budzik
-   identyczny z juz istniejacym (nazwa i godzina) i zadanie mqtt, gdy
-   w agendzie jest juz publikacja MQTT (jedno polaczenie na proces).
+   identyczny z juz istniejacym (nazwa i godzina), zadanie mqtt, gdy
+   w agendzie jest juz publikacja MQTT (jedno polaczenie na proces),
+   i regula o nazwie juz istniejacej reguly (reguly.h).
    Zwraca liczbe wstawionych. */
 int zadania_uruchom(const struct zadanie_def *z, int n, int *pominiete);
 

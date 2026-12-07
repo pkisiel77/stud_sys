@@ -30,7 +30,7 @@ KEYS = {"ENTER": b"\r", "ESC": b"\x1b", "TAB": b"\t", "BS": b"\x7f", "DOWN": b"\
 TXT = {
     "PL": {"login": "LOGOWANIE", "ikony3": "1-3 Otworz", "ikony5": "1-5 Otworz", "o_systemie": "O systemie", "info": "Zlecenia w agendzie", "mqtt": "MQTT PUBLISHER", "zle_haslo": "Bledny operator lub haslo (proba 1 z 3)", "blokada": "Za duzo nieudanych prob", "operator": "Operator: student (operator)", "menu": "PULPIT", "budzik": "Budzik", "kafel": "Najblizszy: ", "iot_on": "Wartosc:", "iot_off": "Czujnik wylaczony", "pow_on": "Czujnik IoT wlaczony", "pasek": "Esc Koniec", "dziennik": "ZDARZENIA", "rtlog": "DZIENNIK HARMONOGRAMU RT", "rt_dodano": "+ dodano", "lista": "LISTA BUDZIKOW",
            "dodaj": "+++ Dodaj nowy budzik +++", "nowy": "Wpisz do agendy",
-           "usun": "Usun budzik", "stan": "STAN SYSTEMU", "zad_ok": "Plik zadan: dodano 1",
+           "usun": "Usun budzik", "stan": "STAN SYSTEMU", "zad_ok": "Plik zadan: dodano 2",
            "m_nowy": "Nowy budzik...", "m_widok": "Dziennik RT", "alt_pomoc": "p", "m_o": "o",
            "o_prog": "O PROGRAMIE", "klawisze": "KLAWISZE",
            "koniec": "Zakonczyc prace systemu?", "kafel_budz": "BUDZIKI  [N] NOWY",
@@ -38,7 +38,7 @@ TXT = {
            "zd_nowe": "Nowe zadanie \"Json\" zapisane w ~/.stud_sys_zadania.json"},
     "EN": {"login": "LOGIN", "ikony3": "1-3 Open", "ikony5": "1-5 Open", "o_systemie": "About", "info": "Agenda tasks", "mqtt": "MQTT PUBLISHER", "zle_haslo": "Wrong operator or password (try 1 of 3)", "blokada": "Too many failed attempts", "operator": "Operator: student (operator)", "menu": "DESKTOP", "budzik": "Alarm", "kafel": "Next: ", "iot_on": "Value:", "iot_off": "Sensor is off", "pow_on": "IoT sensor started", "pasek": "Esc Quit", "dziennik": "EVENTS", "rtlog": "RT SCHEDULER LOG", "rt_dodano": "+ added", "lista": "ALARM LIST",
            "dodaj": "+++ Add new alarm +++", "nowy": "Save to agenda",
-           "usun": "Delete alarm", "stan": "SYSTEM STATUS", "zad_ok": "Task file: 1 added",
+           "usun": "Delete alarm", "stan": "SYSTEM STATUS", "zad_ok": "Task file: 2 added",
            "m_nowy": "New alarm...", "m_widok": "RT log", "alt_pomoc": "h", "m_o": "a",
            "o_prog": "ABOUT", "klawisze": "KEYS",
            "koniec": "Exit the system?", "kafel_budz": "ALARMS  [N] NEW",
@@ -367,12 +367,14 @@ def main():
         shutil.rmtree(home, ignore_errors=True)
 
     # zadania z ~/.stud_sys_zadania.json: czujnik w Stanie systemu, blad
-    # drugiego zadania i podsumowanie w dzienniku zdarzen (Z)
+    # drugiego zadania, regula i podsumowanie w dzienniku zdarzen (Z)
     home = tempfile.mkdtemp(prefix="stud_sys_ui_")
     with open(os.path.join(home, ".stud_sys_zadania.json"), "w") as f:
         f.write('{"wersja": 1, "zadania": ['
                 '{"typ": "czujnik", "nazwa": "Temp hala"},'
-                '{"typ": "budzik", "nazwa": "Zly", "godzina": "25:00"}]}')
+                '{"typ": "budzik", "nazwa": "Zly", "godzina": "25:00"},'
+                '{"typ": "regula", "nazwa": "Smoke R", "zadanie": "Temp hala",'
+                ' "warunek": ">", "prog": -1000}]}')
     prog = Program(binary, home)
     try:
         prog.wait_for(t["login"])
@@ -386,6 +388,7 @@ def main():
         prog.type("Z")
         prog.wait_for(t["zad_ok"])
         prog.wait_for("zadania[1].godzina")
+        prog.wait_for("Smoke R: Temp hala")   # regula: pierwszy pomiar > -1000
         prog.key("ESC")
         # builder (J): budzik "Json" dopisany do pliku, zdarzenie w dzienniku
         prog.type("j")

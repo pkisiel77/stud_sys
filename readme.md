@@ -116,7 +116,7 @@ kolejkę i alarmy, a niżej czytelną tabelę. Nawigacja jest zawsze opisana w
 dolnym pasku; `Esc` wraca bezpośrednio na pulpit.
 
 Zadania można też opisać w pliku JSON (`~/.stud_sys_zadania.json` albo
-`./stud_sys --zadania examples/zadania.json`): budziki, symulowane czujniki i publikacja MQTT
+`./stud_sys --zadania examples/zadania.json`): budziki, symulowane czujniki, publikacja MQTT i reguły (np. „Temp hala > 28 → powiadom”)
 z parametrami i harmonogramem są wstawiane do agendy przy starcie.
 `./stud_sys --sprawdz plik.json` sprawdza plik bez uruchamiania systemu
 (kod wyjścia 0/1). Na pulpicie `J` otwiera builder **Nowe zadanie**, który
@@ -306,6 +306,7 @@ sudo apt-get install libpaho-mqtt-dev
 - `core.c` - start systemu, pętla pulpitu
 - `desktop.c` - pulpit (ekran startowy): kafelki stanu i dialog aplikacji
 - `zadania.c` - zadania agendy z pliku JSON (parser cJSON w `third_party/cjson/`), dopisywanie zadań do pliku
+- `reguly.c` - reguły na wartościach zadań (warunek → powiadom / zatrzymaj)
 - `zad_dialog.c` - builder zadań: dialog „Nowe zadanie” (`J` na pulpicie)
 - `tv.c` - wygląd w stylu Turbo Vision: pulpit, pasek informacyjny, pasek menu, pasek klawiszy, okna, dialogi, panel, przyciski
 - `tv_menu.c` - rozwijane menu (F10, Alt+litera, strzałki) i dialogi z przyciskami (`tvd_pytanie()`, Tab); `Alt+litera` przychodzi z `GET_char()` jako `SPEC` + kod skaningowy jak w DOS

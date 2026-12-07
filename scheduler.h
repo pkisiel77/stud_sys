@@ -15,6 +15,9 @@ extern time_t sek_akt;               /* czas ostatniego tykniecia planisty */
 
 void scheduler_init(void);
 void chk_time(void);
+/* Wolane po kazdej sekundzie planisty, po sprawdzeniu agendy (np. ocena
+   regul, reguly.h); NULL - nic. */
+extern void (*scheduler_po_sekundzie)(void);
 void check_services(void);
 void check_agenda(time_t dt);
 struct agenda* check_queue(void);

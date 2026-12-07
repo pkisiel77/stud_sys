@@ -26,6 +26,14 @@
       "offset": 1013,
       "progi": [1010, 1016],
       "harmonogram": { "tryb": "seria", "interwal_s": 5, "wywolan": 120, "opoznienie_s": 10 }
+    },
+    {
+      "typ": "regula",
+      "nazwa": "Za goraco",
+      "zadanie": "Temp hala",
+      "warunek": ">",
+      "prog": 29,
+      "akcja": "powiadom"
     }
   ]
 }

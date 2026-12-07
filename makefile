@@ -78,6 +78,7 @@ SRCS = core.c \
        konta.c \
        login.c \
        zadania.c \
+       reguly.c \
        zad_dialog.c \
        third_party/cjson/cJSON.c
 
