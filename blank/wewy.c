@@ -766,14 +766,12 @@ static int czytaj_linie(char* monit, char* text, int lz0, int liczba_znakow, int
     if (lz0 >= l.max) lz0 = l.max - 1;
     if (HELP == 0 && !haslo)
     {
-        /* lz0 = strlen: kursor za spacjami z poczatku (liczby wyrownane do
-           prawej); lz0 - ccx >= 0: bez czytania przed tekstem dla lz0=0 */
-        ccx = l.nEOS - 1;
-        if (ccx > 0)
-        {
-            while (ccx > 0 && lz0 - ccx >= 0 && text[lz0 - ccx] == ' ') { ccx--; }
-            lz0 -= ccx;
-        }
+        /* kursor najdalej na poczatku tresci - pierwszy znak po spacjach
+           z poczatku (liczby wyrownane do prawej); wczesniej text[0] nie
+           byl sprawdzany i "Ala" dawalo pozycje 1 (#143) */
+        for (ccx = 0; ccx < l.nEOS && text[ccx] == ' '; ccx++)
+            ;
+        if (lz0 > ccx) lz0 = ccx;
     }
     if (lz0 < 0) lz0 = 0;
     /* kursor na ekranie zawsze na pozycji lz w tekscie (issue #128) */
