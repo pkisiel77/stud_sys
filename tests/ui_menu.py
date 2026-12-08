@@ -57,6 +57,9 @@ PRZYPADKI = [
      ['>*3:      Bardzo', '>4:      B', '>5:      <Esc>', '20:R=0', '21:Bardzo dluga opcja|B|']),
     ('m przy prawej krawedzi', menu(xp=95), ['EKRAN', 'ENT'],
      ['>*3:                                                                                              Jeden', '>4:                                                                                              Dwa', '>5:                                                                                              Trzy', '>6:                                                                                              <Esc>', '20:R=0', '21:Jeden|Dwa|Trzy|']),
+    # opcja jako napis staly: wczesniej zapis EOS w nim (#142)
+    ('m dluga opcja stala', menu(xm=12, opcje=['@', 'B']), ['EKRAN', 'ENT'],
+     ['>*3:      Bardzo', '>4:      B', '>5:      <Esc>', '20:R=0', '21:Bardzo dluga opcja stala|B|']),
     # wiecej opcji niz wierszy do MYR_MAX: przewijanie
     ('m przewijanie', menu(yp=28, opcje=[f'Opcja {i}' for i in range(12)]),
      ['EKRAN'] + ['DOWN'] * 10 + ['EKRAN', 'ENT'],
@@ -77,23 +80,29 @@ PRZYPADKI = [
      ['2:Imiexa         ??', '20:R=18 S=[xa] M=[Imie ?? ]']),
     ('t wpis 1 Esc', tekst(1), ['x', 'ESC'],
      ['2:ImieAxa        ??', '20:R=-5 S=[Ala] M=[Imie ?? ]']),
-    # Esc w <t/n>: wartosc bez zmian, ale na ekranie zostaje wpis, zwrot jak po zapisie
+    # Esc w <t/n>: wartosc bez zmian i pole tez (#142); zwrot jak po zapisie
     ('t wpis 1 t/n Esc', tekst(1), ['BS', 'x', 'ENT', 'ESC'],
-     ['2:Imiexa         ??', '20:R=18 S=[Ala] M=[Imie ?? ]']),
+     ['2:ImieAla        ??', '20:R=18 S=[Ala] M=[Imie ?? ]']),
     ('t # pusty', tekst(1, monit='#Imie ?? '), ['EKRAN', 'K', 'a', 'ENT', 't'],
      ['>*2:Imie           ??', '2:ImieKa         ??', '20:R=18 S=[Ka] M=[#Imie ?? ]']),
     ('t za dlugi tekst', tekst(0, tekst='abcdefghijkl'), [],
      ['2:Imieabcdefghij ??', '20:R=18 S=[abcdefghij] M=[Imie ?? ]']),
     ('t monit bez ??', tekst(0, monit='Imie: '), [],
      ['2:Imie: Ala', '20:R=16 S=[Ala] M=[Imie: ]']),
+    # prefiks 2-znakowy i pelny tekst: bufor o bajt za maly (ASan, #142)
+    ('t prefiks *+ pelny', tekst(1, monit='*+Imie ?? ', tekst='abcdefghij'), ['ENT'],
+     ['2:Imieabcdefghij ??', '20:R=0 S=[abcdefghij] M=[*+Imie ?? ]']),
+    # tekst NULL: wydruk ' NULL ' (bylo strlen(NULL), #142)
+    ('t NULL', tekst(0, tekst='-'), [],
+     ['2:Imie NULL', '20:R=10 S=[(null)] M=[Imie ?? ]']),
     # pole nie miesci sie w blankiecie: 0 bez wydruku
     ('t za szerokie', tekst(1, size=75), [],
      ['20:R=0 S=[Ala] M=[Imie ?? ]']),
-    # wpis 3: menu opcji dopisuje wybrana do tekstu; pole na ekranie nieodswiezone
+    # wpis 3: menu opcji dopisuje wybrana do tekstu; pole odswiezone (#142)
     ('t wpis 3 menu', tekst(3, tekst='', opcje=['Kot', 'Pies']), ['EKRAN', 'DOWN', 'ENT'],
-     ['>*2:Imie           ??', '>*3:    Kot', '>4:    Pies', '>5:    <Esc>', '2:Imie           ??', '20:R=18 S=[Pies] M=[Imie ?? ]']),
+     ['>*2:Imie           ??', '>*3:    Kot', '>4:    Pies', '>5:    <Esc>', '2:ImiePies       ??', '20:R=18 S=[Pies] M=[Imie ?? ]']),
     ('t wpis 3 menu dopisuje', tekst(3, opcje=['Kot', 'Pies']), ['ENT'],
-     ['2:ImieAla        ??', '20:R=18 S=[AlaKot] M=[Imie ?? ]']),
+     ['2:ImieAlaKot     ??', '20:R=18 S=[AlaKot] M=[Imie ?? ]']),
     ('t wpis 3 menu Esc', tekst(3, opcje=['Kot', 'Pies']), ['ESC'],
      ['2:ImieAla        ??', '20:R=18 S=[Ala] M=[Imie ?? ]']),
     ('t wpis 3 bez opcji', tekst(3), [],

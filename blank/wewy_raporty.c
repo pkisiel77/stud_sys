@@ -23,15 +23,15 @@ int okno_text_menu(signed char wpis, int y, int x0, int size,
     int ret, pznak;
     char *bufor, *format = NULL, text[80], *form = NULL;
     char textn[80], *taknie = "<t/n>? ";
-    int xmax, xp, ins, i, k, im = 0, x_konc, zn, txl, dltn = 0, dlstr, ms;
+    int xmax, xp, ins, i, k, im = 0, x_konc, zn, txl, dltn = 0, dlstr, ms, dl_format;
     char blok = 0;
     if (wpis < -2)
     {
         blok = 1;
         wpis = -wpis;
     }
-    dlstr = strlen(string);
-    if (dlstr > size)
+    dlstr = string != NULL ? (int)strlen(string) : 0; /* NULL - wydruk " NULL " (#142) */
+    if (string != NULL && dlstr > size)
     {
         dlstr = size;
         string[dlstr] = EOS;
@@ -84,10 +84,14 @@ int okno_text_menu(signed char wpis, int y, int x0, int size,
     {
         term_type(y, x0, &monit[im], 0, attrtx);
         term_type(y, m_wherex(), " NULL ", 0,ATTR_A);
+        if (pznak > 0) monit[pznak] = ' ';
         return m_wherex();
     }
+    /* format (8) + form: monit z prefiksem i " %s" (ms + 3) + bufor (size + 1);
+       bylo xmax - x0 + 14 - o bajt za malo przy prefiksie 2-znakowym (#142) */
     ms = strlen(monit);
-    format = (char*)Malloc((xmax - x0 + 14) * sizeof(char));
+    dl_format = 8 + ms + 3 + size + 1;
+    format = (char*)Malloc(dl_format * sizeof(char));
     if (format == NULL)
     {
         if (pznak > 0) monit[pznak] = ' ';
@@ -97,7 +101,7 @@ int okno_text_menu(signed char wpis, int y, int x0, int size,
     format[7] = EOS;
     bufor = &form[ms + 3 * sizeof(char)];
     bufor[0] = EOS;
-    snprintf(format, xmax - x0 + 14, " -%ds", size);
+    snprintf(format, dl_format, " -%ds", size);
     format[0] = '%';
     textn[0] = EOS;
     if (((monit[0] != '#') && (monit[1] != '#')) || wpis == 2)
@@ -173,25 +177,22 @@ int okno_text_menu(signed char wpis, int y, int x0, int size,
             {
                 int j;
                 char *opcja, **tabl_opcji;
-                k = 0;
                 if (skok == 0)
                 {
                     tabl_opcji = (char**)help[0];
                     opcja = tabl_opcji[ret];
                 }
                 else opcja = help[1] + ret * skok;
+                /* opcja dopisywana do tekstu (do size znakow); x_konc bez
+                   zmian (bylo 0, gdy tekst juz pelny) */
                 for (i = 0, j = strlen(string); j < size; i++, j++)
                 {
                     string[j] = opcja[i];
-                    k = x_konc;
-                    if (opcja[i] == EOS)
-                    {
-                        string[j] = EOS;
-                        break;
-                    }
+                    if (opcja[i] == EOS) break;
                 }
                 string[size] = EOS;
-                x_konc = k;
+                /* pole pokazuje nowa wartosc (#142) */
+                Term_Typef(y, xmax - size + 1, string, size, attr_d);
             }
             wpis = 1;
             goto D;
@@ -205,7 +206,7 @@ int okno_text_menu(signed char wpis, int y, int x0, int size,
         }
         x_konc = m_wherex();
         /*D:*/
-        snprintf(form, (xmax - x0 + 14) - 8, "%s s", monit);
+        snprintf(form, dl_format - 8, "%s s", monit);
         form[ms] = '%';
     WPIS:
         ins = INSERT;
@@ -252,6 +253,8 @@ int okno_text_menu(signed char wpis, int y, int x0, int size,
             Term_Typef(y, xmax - size + 1, string, size, attr);
             wpisano_dana = 1;
         }
+        /* Esc: wartosc bez zmian - pole tez (#142) */
+        else Term_Typef(y, xmax - size + 1, string, size, attr);
     } /* else (wpis==1) */
 D: Free(format);
     if (pznak != 0) monit[pznak] = ' ';
