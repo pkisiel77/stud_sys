@@ -52,9 +52,10 @@ PRZYPADKI = [
     # wstawianie do pelnego pola: bip, znak odrzucony, start=0 -> -1
     ('we pelne pole wstaw', ['we', 'abcd', '0', '4'], ['HOME', 'X', 'ENT'],
      '   M>abcd', 'R=-1 T=[abcd] X=5 Y=3 K=-1 H=0'),
-    # HELP=1: zmiana cyfry konczy wpis z HELP=2, x_kursor = pozycja kursora
+    # HELP=1: zmiana cyfry konczy wpis z HELP=2, x_kursor = kolumna zmienionej
+    # cyfry (nastepne wywolanie zostaje na niej, jak w czytaj_has)
     ('we gora cyfra HELP=1', ['we', '15', '0', '10', '0', '1', '-1'], ['HOME', 'UP'],
-     '   M>25', 'R=2 T=[25] X=5 Y=3 K=6 H=2'),
+     '   M>25', 'R=2 T=[25] X=5 Y=3 K=5 H=2'),
     ('we dol cyfra HELP=0', ['we', '15', '0', '10', '0', '0', '-1'], ['HOME', 'DOWN', 'DOWN', 'ENT'],
      '   M>95', 'R=2 T=[95] X=5 Y=3 K=-1 H=0'),
     # EDIT=1: Gora/Dol koncza wpis (y_akt -/+ 1), x_kursor dla nastepnego pola
@@ -92,6 +93,16 @@ PRZYPADKI = [
      'M>   *', 'R=2 T=[25] X=5 Y=3 K=5 H=2'),
     ('has gora EDIT=1', ['has', '15', '0', '10', '1', '0', '-1'], ['UP', 'ENT'],
      'M>   *', 'R=2 T=[25] X=5 Y=3 K=-1 H=0'),
+    ('has Esc EDIT=1', ['has', 'abc', '0', '10', '1', '0', '-1'], ['x', 'ESC'],
+     'M>   ****', 'R=-2 T=[~] X=6 Y=3 K=-1 H=0'),
+    ('has prawo', ['has', '', '0', '10'], ['a', 'b', 'c', 'HOME', 'RIGHT', 'X', 'ENT'],
+     'M>   ****', 'R=4 T=[aXbc] X=7 Y=3 K=-1 H=0'),
+    ('has lewo', ['has', '', '0', '10'], ['a', 'b', 'LEFT', 'X', 'ENT'],
+     'M>   ***', 'R=3 T=[aXb] X=7 Y=3 K=-1 H=0'),
+    ('has dol cyfra HELP=1', ['has', '10', '0', '10', '0', '1', '-1'], ['DOWN'],
+     'M>   *', 'R=2 T=[00] X=5 Y=3 K=5 H=2'),
+    ('has nadpisz pelne', ['has', '', '0', '3'], ['a', 'b', 'c', 'HOME', 'X', 'END', 'BS', 'ENT'],
+     'M>   ***', 'R=2 T=[ab] X=8 Y=3 K=-1 H=0'),
 ]
 
 
