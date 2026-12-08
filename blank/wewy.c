@@ -212,7 +212,7 @@ int mscanf(char* stos, ...)
                                     NULL gdy tekst nie jest liczba
 */
 {
-    int l_danych, z0, x_pocz, dlm;
+    int l_danych, z0, x_pocz, dlm, ponownie = 0;
     char text[80], *monit, *form, *sl, f, def = 1, nl = 0;
     char fmt_kopia[256];
     char** adres_danej;
@@ -262,17 +262,15 @@ int mscanf(char* stos, ...)
     {
         yplus();
         x_akt = x_akt0;
-        term_printf(y_akt, x_akt, attryb, "mscanf(%s)");
+        term_printf(y_akt, x_akt, attryb, "mscanf(%s)", monit);
         yplus();
         term_printf(y_akt, x_akt, attryb, L_WEWY_NO_SPEC_QUIT, monit);
-        cc = Get_Char();
-        f = cc & 0x00FF;
-        if (f == 'q')
-        {
-            clear_cur(EOS);
-            return 0;
-        }
+        /* bez specyfikacji nie ma czego czytac (dawniej: inny klawisz niz q
+           i *forms = EOS przy forms == NULL; Get_Char() nie czekal) */
+        czekaj_na_klawisz();
         yplus();
+        x_akt = x_akt0;
+        return 0;
     }
     /*  larg=nargs()-1; */
     m0 = *monit;
@@ -282,6 +280,13 @@ int mscanf(char* stos, ...)
 P:
     text[0] = EOS;
     x_akt = x_pocz;
+    if (ponownie)
+    {
+        /* stary wpis nie zostaje na ekranie */
+        m_gotoxy(x_akt, y_akt);
+        Clr_eol();
+    }
+    ponownie = 1;
     term_cur(y_akt, x_akt);
     goto D;
 B:
@@ -290,6 +295,7 @@ B:
 D:
     z0 = strlen(text);
     adres_danej = _va_arr;
+    l_danych = 0; /* ponowne pytanie czyta wszystkie dane od nowa */
     form = forms;
     if (*monit == '\n')
     {
@@ -387,7 +393,9 @@ D:
                 if (BLAD == 1)
                 {
                     yplus();
-                    komunikat(MY_MAX, X_L0, attryb, L_WEWY_BAD_DATA, sl, f);
+                    term_printf(y_akt, x_akt0, attryb, L_WEWY_BAD_DATA, sl, f);
+                    yplus();
+                    x_akt = x_akt0;
                 }
                 else
                 {
@@ -474,7 +482,7 @@ int bscanf(char* text, unsigned int attrtx, char* stos, ...)
 {
     int l_danych, z0, x_pocz, dlm, ret;
     char *monit, *form, *sl, f, def = 1, nl = 0, ifmon = 1;
-    char fmt_kopia[256];
+    char fmt_kopia[256], kopia[256];
     char** adres_danej;
     char *forms, *ksl, m0;
     signed char ff;
@@ -524,17 +532,14 @@ int bscanf(char* text, unsigned int attrtx, char* stos, ...)
     {
         yplus();
         x_akt = x_akt0;
-        term_printf(y_akt, x_akt, attryb, "mscanf(%s)");
+        term_printf(y_akt, x_akt, attryb, "bscanf(%s)", monit);
         yplus();
         term_printf(y_akt, x_akt, attryb, L_WEWY_NO_SPEC_QUIT, monit);
-        cc = Get_Char();
-        f = cc & 0x00FF;
-        if (f == 'q')
-        {
-            clear_cur(EOS);
-            return 0;
-        }
+        /* jak w mscanf */
+        czekaj_na_klawisz();
         yplus();
+        x_akt = x_akt0;
+        return 0;
     }
     /*  larg=nargs()-1; */
     m0 = *monit;
@@ -553,6 +558,7 @@ B:
 D:
     z0 = strlen(text);
     adres_danej = _va_arr;
+    l_danych = 0; /* ponowne pytanie czyta wszystkie dane od nowa */
     form = forms;
     if (ifmon == 1)
     {
@@ -582,7 +588,10 @@ D:
         return -1;
     }
     (*forms) = '%';
-    ksl = text;
+    /* szukaj_konca() wstawia EOS miedzy slowa: dzielimy kopie, tekst
+       wywolujacego zostaje caly */
+    snprintf(kopia, sizeof(kopia), "%s", text);
+    ksl = kopia;
     if (*ksl == EOS/* || ret==-1*/)
     {
         if (nl == 1 && *monit != '\n')
@@ -609,7 +618,7 @@ D:
         if (f == 's')
         {
             ff = -1;
-            if (ksl == text) sl = ksl;
+            if (ksl == kopia) sl = ksl;
             else sl = szukaj_slowa(ksl, ff);
         }
         else
@@ -617,8 +626,7 @@ D:
             ff = 2;
             sl = szukaj_slowa(ksl, ff);
         }
-        if (ff >= 0) ksl = szukaj_konca(sl, ff, 0);
-        if (ff >= 0) ksl = szukaj_konca(sl, ff, 0);
+        if (ff >= 0) ksl = szukaj_konca(sl, ff, 0); /* raz: drugi raz dawal NULL */
         ff = 1;
         switch (f)
         {
@@ -1014,8 +1022,14 @@ static int czytaj_linie(char* monit, char* text, int lz0, int liczba_znakow, int
         text[l.max] = EOS;
         l.nEOS = l.max;
     }
-    if (monit != NULL && *monit != EOS) term_type(y_akt, x_akt, monit, 0, attryb);
-    l.x_pocz = m_wherex();
+    /* pole za monitem; bez monitu od x_akt (nie od m_wherex() - ostatniego
+       wypisania, np. konca komunikatu o bledzie w mscanf, issue #131) */
+    if (monit != NULL && *monit != EOS)
+    {
+        term_type(y_akt, x_akt, monit, 0, attryb);
+        l.x_pocz = m_wherex();
+    }
+    else l.x_pocz = x_akt;
     if (!haslo) term_type(y_akt, l.x_pocz, text, 0, attryb);
     if (x_kursor >= 0)
     {
@@ -2206,6 +2220,7 @@ char wczytaj_string(int y, int x, char* monit, char* text, int size,
         buf[0] = EOS;
         if (size > 1) INSERT = -1;
     }
+    m_gotoxy(x0, y); /* pole od x0: czytaj_we bez monitu startuje od x_akt */
     while (1)
     {
         ret = czytaj_we(NULL, buf, strlen(buf), size);

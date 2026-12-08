@@ -7,9 +7,6 @@ scanf_probe z formatem (i tekstem poczatkowym bscanf), wysyla klawisze
 i porownuje niepuste wiersze ekranu (monit, pole, komunikaty, wynik
 w wierszu 20) z zapisanym zachowaniem. --pokaz wypisuje faktyczne wyniki
 zamiast sprawdzania.
-
-Utrwalone jest obecne zachowanie, takze bledy (oznaczone "BLAD:") -
-poprawki osobno, przed wspolnym rdzeniem mscanf/bscanf.
 """
 import os
 import re
@@ -47,26 +44,31 @@ PRZYPADKI = [
      ['2:5', '20:R=1 d=5 d=7']),
     ('m # pusty i ponownie', ['m', '#%d'], ['ENT', '4', 'ENT'],
      ['2:4', '20:R=1 d=4']),
-    # BLAD: przy ponownym pytaniu l_danych nie jest zerowane (R=3), stary tekst zostaje na ekranie
+    # #: ponowne pytanie od nowa - l_danych zerowane, stary wpis czyszczony (#131)
     ('m # za malo danych', ['m', '#%d%d'], ['1', 'ENT', '1', ' ', '2', 'ENT'],
-     ['2:11 2', '20:R=3 d=1 d=2']),
+     ['2:1 2', '20:R=2 d=1 d=2']),
     ('m #* prefiks', ['m', '#*%d'], ['6', 'ENT'],
      ['2:6', '20:R=1 d=6']),
     ('m + nowa linia po', ['m', '+A %d'], ['2', 'ENT'],
      ['2:A 2', '20:R=1 d=2']),
-    # BLAD: pole ponownego pytania od konca komunikatu (czytaj_we z pustym monitem bierze x_pocz = m_wherex())
+    # BLAD=1: komunikat pod polem, ponowne pytanie od x_akt0 (#131)
     ('m zla dana BLAD=1', ['m', '%d', '', '1'], ['x', 'ENT', '8', 'ENT'],
-     ['2:x', '3:Bledna dana (x) typu d', '4:                      8', '20:R=1 d=8']),
-    # BLAD: jak wyzej - tekst przesuniety o kolumne, na ekranie zostaje "x"
+     ['2:x', '3:Bledna dana (x) typu d', '4:8', '20:R=1 d=8']),
+    # BLAD=0: bip, wpis dalej w tym samym polu
     ('m zla dana BLAD=0', ['m', '%d', '', '0'], ['x', 'ENT', 'BS', '9', 'ENT'],
-     ['2:x9', '20:R=1 d=9']),
+     ['2:9', '20:R=1 d=9']),
     ('m zla dana f BLAD=1', ['m', '%f', '', '1'], ['q', 'ENT', '2', 'ENT'],
-     ['2:q', '3:Bledna dana (q) typu f', '4:                      2', '20:R=1 f=2']),
-    # BLAD: %e - komunikat w ostatnim wierszu, x_akt nie wraca, pole przy prawej krawedzi
+     ['2:q', '3:Bledna dana (q) typu f', '4:2', '20:R=1 f=2']),
+    # %e jak %d/%f: komunikat pod polem (#131)
     ('m zla dana e BLAD=1', ['m', '%e', '', '1'], ['q', 'ENT', '2', 'ENT'],
-     ['2:q', '3:                                                           2', '20:R=1 e=2', '35:Bledna dana (q) typu e']),
+     ['2:q', '3:Bledna dana (q) typu e', '4:2', '20:R=1 e=2']),
     ('m Esc', ['m', 'Ile? %d'], ['1', 'ESC'],
      ['2:Ile? 1', '20:R=-1 d=7']),
+    ('m # krotszy drugi wpis', ['m', '#%d%d'], ['1', '2', '3', 'ENT', '4', ' ', '5', 'ENT'],
+     ['2:4 5', '20:R=2 d=4 d=5']),
+    # bez % w formacie: komunikat, klawisz, zwrot 0 (dawniej NULL, #131)
+    ('m bez specyfikacji', ['m', 'Tekst'], ['x'],
+     ['3:mscanf(Tekst)', '4:Brak specyfikacji formatu <Ent>', '20:R=0']),
     # --- bscanf: tekst poczatkowy od wywolujacego, monit w attrtx ---
     ('b Ent bez zmian', ['b', '%d', '12'], ['ENT'],
      ['2:12', '20:R=1 d=12 T=[12]']),
@@ -78,9 +80,9 @@ PRZYPADKI = [
      ['2:x', '20:R=1 c=x T=[x]']),
     ('b s', ['b', '%s', 'abc'], ['END', 'd', 'ENT'],
      ['2:abcd', '20:R=1 s=[abcd] T=[abcd]']),
-    # BLAD: podwojne szukaj_konca() - czytana tylko pierwsza wartosc, tekst wywolujacego uciety
+    # kilka wartosci; tekst wywolujacego caly (#131: podwojne szukaj_konca)
     ('b d f', ['b', '%d%f', '1 2.5'], ['ENT'],
-     ['2:1 2.5', '20:R=1 d=1 f=1.5 T=[1]']),
+     ['2:1 2.5', '20:R=2 d=1 f=2.5 T=[1 2.5]']),
     # pusty tekst bez #: Ent nic nie daje (inaczej niz mscanf), pytanie dalej
     ('b pusty def', ['b', '%d', ''], ['ENT', '5', 'ENT'],
      ['2:5', '20:R=1 d=5 T=[5]']),
@@ -90,17 +92,21 @@ PRZYPADKI = [
      ['2:3', '20:R=1 d=3 T=[3]']),
     ('b zla dana BLAD=1', ['b', '%d', 'x', '1'], ['ENT', 'BS', '7', 'ENT'],
      ['2:x', '4:7', '20:R=1 d=7 T=[7]', '35:Bledna dana (x) typu d']),
-    # BLAD: jak w mscanf - na ekranie zostaje "x"
     ('b zla dana BLAD=0', ['b', '%d', 'x', '0'], ['ENT', 'BS', '7', 'ENT'],
-     ['2:x7', '20:R=1 d=7 T=[7]']),
+     ['2:7', '20:R=1 d=7 T=[7]']),
     # Esc: zwrot -1 (czytaj_we: -2), tekst wyczyszczony
     ('b Esc', ['b', '%d', '12'], ['ESC'],
      ['2:12', '20:R=-1 d=7 T=[]']),
+    ('b d f e', ['b', '%d%f%e', '3 1.25 4e1'], ['ENT'],
+     ['2:3 1.25 4e1', '20:R=3 d=3 f=1.25 e=40 T=[3 1.25 4e1]']),
+    ('b bez specyfikacji', ['b', 'Tekst', 'abc'], ['x'],
+     ['3:bscanf(Tekst)', '4:Brak specyfikacji formatu <Ent>', '20:R=0 T=[abc]']),
 ]
 
 
 def po_angielsku(wiersz):
     """Oczekiwania sa po polsku; komunikat L_WEWY_BAD_DATA w buildzie EN."""
+    wiersz = wiersz.replace("Brak specyfikacji formatu <Ent>", "No format specification <Ent>")
     return re.sub(r"Bledna dana \((.*)\) typu (.)", r"Bad data (\1) of type \2", wiersz)
 
 
