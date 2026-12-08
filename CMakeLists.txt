@@ -309,6 +309,18 @@ if(BUILD_TESTING)
                      COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tests/ui_scanf.py"
                              $<TARGET_FILE:scanf_probe> ${STUDSYS_LANG_NORMALIZED})
             set_tests_properties(ui_scanf PROPERTIES TIMEOUT 180)
+
+            # okno_tabl_znak() - pole znakowe z/Z silnika formularzy (issue #88)
+            add_executable(znak_probe
+                tests/znak_probe.c
+                $<TARGET_OBJECTS:studsys_common>
+                $<TARGET_OBJECTS:studsys_test_core>
+            )
+            target_link_libraries(znak_probe PRIVATE studsys_build_options)
+            add_test(NAME ui_znak
+                     COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tests/ui_znak.py"
+                             $<TARGET_FILE:znak_probe> ${STUDSYS_LANG_NORMALIZED})
+            set_tests_properties(ui_znak PROPERTIES TIMEOUT 180)
         elseif(STUDSYS_UI_TESTS STREQUAL "ON")
             message(FATAL_ERROR "STUDSYS_UI_TESTS=ON requires Python 3 with pyte (pip install pyte)")
         else()
