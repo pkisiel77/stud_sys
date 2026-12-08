@@ -84,8 +84,9 @@ PRZYPADKI = [
     # --- bscanf: tekst poczatkowy od wywolujacego, monit w attrtx ---
     ('b Ent bez zmian', ['b', '%d', '12'], ['ENT'],
      ['2:12', '20:R=1 d=12 T=[12]']),
+    # kursor na poczatku tresci (#143: bylo za pierwszym znakiem - 152)
     ('b monit wpis', ['b', 'Ile: %d', '12'], ['5', 'ENT'],
-     ['2:Ile: 152', '20:R=1 d=152 T=[152]']),
+     ['2:Ile: 512', '20:R=1 d=512 T=[512]']),
     ('b liczba z prawej', ['b', '%d', '  15'], ['9', 'ENT'],
      ['2:  915', '20:R=1 d=915 T=[  915]']),
     ('b c', ['b', '%c', 'x'], ['ENT'],
