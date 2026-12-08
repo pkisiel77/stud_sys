@@ -69,6 +69,18 @@ PRZYPADKI = [
     # bez % w formacie: komunikat, klawisz, zwrot 0 (dawniej NULL, #131)
     ('m bez specyfikacji', ['m', 'Tekst'], ['x'],
      ['3:mscanf(Tekst)', '4:Brak specyfikacji formatu <Ent>', '20:R=0']),
+    # %c - pierwszy znak slowa (mscanf i bscanf)
+    ('m c', ['m', '%c%d'], ['z', ' ', '4', 'ENT'],
+     ['2:z 4', '20:R=2 c=z d=4']),
+    # nieznana specyfikacja: komunikat, klawisz (q - koniec, zwrot 0)
+    ('m zla specyfikacja', ['m', '%x'], ['1', 'ENT', 'q'],
+     ['2:1', '20:R=0 s=[]', '35:Bledna specyfikacja x formatu. Koniec ?? <q>']),
+    # po poprawie (BLAD=0) ponowne pytanie # znow z monitem
+    ('m BLAD=0 potem #', ['m', '#Ile %d%d', '', '0'], ['x', 'ENT', 'BS', '5', 'ENT', '5', ' ', '6', 'ENT'],
+     ['2:Ile 5 6', '20:R=2 d=5 d=6']),
+    # pole do prawej krawedzi okna (x_maxOkna=59)
+    ('m dlugie pole', ['m', 'A %s'], list('x' * 70) + ['ENT'],
+     ['2:A xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', '20:R=1 s=[xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx]']),
     # --- bscanf: tekst poczatkowy od wywolujacego, monit w attrtx ---
     ('b Ent bez zmian', ['b', '%d', '12'], ['ENT'],
      ['2:12', '20:R=1 d=12 T=[12]']),
@@ -101,12 +113,24 @@ PRZYPADKI = [
      ['2:3 1.25 4e1', '20:R=3 d=3 f=1.25 e=40 T=[3 1.25 4e1]']),
     ('b bez specyfikacji', ['b', 'Tekst', 'abc'], ['x'],
      ['3:bscanf(Tekst)', '4:Brak specyfikacji formatu <Ent>', '20:R=0 T=[abc]']),
+    # bscanf: komunikat o blednej danej zawsze w ostatnim wierszu
+    ('b zla dana f BLAD=1', ['b', '%f', 'q', '1'], ['ENT', 'BS', '2', 'ENT'],
+     ['2:q', '4:2', '20:R=1 f=2 T=[2]', '35:Bledna dana (q) typu f']),
+    ('b zla dana e BLAD=1', ['b', '%e', 'q', '1'], ['ENT', 'BS', '2', 'ENT'],
+     ['2:q', '4:2', '20:R=1 e=2 T=[2]', '35:Bledna dana (q) typu e']),
+    ('b monit nowa linia', ['b', '\nIle: %d', '3'], ['ENT'],
+     ['3:Ile: 3', '20:R=1 d=3 T=[3]']),
+    ('b dlugie pole', ['b', 'A %s', ''], list('x' * 70) + ['ENT'],
+     ['2:A xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', '20:R=1 s=[xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx] T=[xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx']),
 ]
 
 
 def po_angielsku(wiersz):
     """Oczekiwania sa po polsku; komunikat L_WEWY_BAD_DATA w buildzie EN."""
     wiersz = wiersz.replace("Brak specyfikacji formatu <Ent>", "No format specification <Ent>")
+    wiersz = re.sub(r"Bledna specyfikacja (.) formatu\. Koniec \?\? <q>",
+                    r"Bad format specification \1. Quit ?? <q>", wiersz)
+    wiersz = re.sub(r"Bledna specyfikacja (.) formatu. Koniec \?\? <q>", r"Bad format specification \1. Quit ?? <q>", wiersz)
     return re.sub(r"Bledna dana \((.*)\) typu (.)", r"Bad data (\1) of type \2", wiersz)
 
 
