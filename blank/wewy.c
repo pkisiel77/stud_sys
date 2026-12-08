@@ -750,53 +750,183 @@ char* szukaj(char* text, char znak)
 } /*...end szukaj().....*/
 
 /*------------------------------------------------------------------------*/
-int czytaj_we(char* monit, char* text, int lz0, int liczba_znakow)
+/* Linia wpisu: wspolny rdzen czytaj_we() i czytaj_has().
+
+   Zwraca: -2 <Esc>, -1 <Ent> bez zmian, inaczej dlugosc tekstu. Wyjscie
+   bez <Ent>: Gora/Dol przy EDIT=1 (czytaj_we; y_akt -/+ 1) i zmiana cyfry
+   przy HELP!=0 (HELP=2) - wtedy x_kursor to kolumna kursora dla
+   nastepnego wywolania. INSERT<0 - wstawianie, inaczej nadpisywanie. */
+struct linia
 {
-    int lz, nEOS = 0, lzp = 0, x, x_pocz, start = 0, ccx;
-    int y_cursor, x_cursor, x_cur0, x_curM, y_cur0, y_curM;
-    unsigned int c, cc, attr_old;
-    lticks_min = kbtickm;
-    if (x_maxOkna - x_akt + 1 < liczba_znakow) liczba_znakow = x_maxOkna - x_akt + 1;
-    nEOS = strlen(text);
-    if (nEOS >= liczba_znakow)
+    char* text;
+    int lz;       /* pozycja kursora w tekscie, na ekranie x_pocz + lz */
+    int nEOS;     /* dlugosc tekstu */
+    int max;      /* liczba znakow pola */
+    int x_pocz;   /* kolumna poczatku pola */
+    int haslo;    /* echo '*' zamiast tekstu */
+    int start;    /* tekst zmieniony (inaczej <Ent> daje -1) */
+};
+
+/* Znak text[i] (albo '*') w kolumnie x biezacego wiersza. */
+static void linia_echo(const struct linia* l, int x, int i)
+{
+    term_type(y_akt, x, l->haslo ? "*" : &l->text[i], 1, attryb);
+}
+
+/* Usuniecie znaku pod kursorem (Del, BS). */
+static void linia_usun(struct linia* l)
+{
+    int i, x = x_akt;
+    Clr_eol();
+    l->start = 1;
+    if (l->nEOS <= 0) return;
+    for (i = l->lz; i < l->nEOS - 1; i++, x++)
     {
-        text[liczba_znakow] = EOS;
-        nEOS = liczba_znakow;
+        l->text[i] = l->text[i + 1];
+        linia_echo(l, x, i);
     }
-    y_cursor = y_akt;
-    if (monit != NULL)
+    l->nEOS--;
+    l->text[l->nEOS] = EOS;
+    term_cur(y_akt, x_akt);
+}
+
+/* Gora/Dol na cyfrze: +1/-1 z zawijaniem. 1 - koniec wpisu (HELP=2). */
+static int linia_cyfra(struct linia* l, int krok)
+{
+    char* z = &l->text[l->lz];
+    if (*z < '0' || *z > '9') return 0;
+    *z += krok;
+    if (*z > '9') *z = '0';
+    if (*z < '0') *z = '9';
+    linia_echo(l, x_akt, l->lz);
+    m_gotoxy(x_akt, y_akt);
+    l->start = 1;
+    if (HELP == 0) return 0;
+    HELP = 2;
+    x_kursor = m_wherex();
+    return 1;
+}
+
+/* Znak drukowalny: wstawienie (INSERT<0) albo nadpisanie. */
+static void linia_znak(struct linia* l, char c)
+{
+    int i, x, lzp = l->lz;
+    if (INSERT < 0)
     {
-        if (strlen(monit) > 0) term_type(y_cursor, x_akt, monit, 0, attryb);
-    }
-    x_pocz = m_wherex();
-    term_type(y_akt, x_pocz, text, 0, attryb);
-    if (x_kursor >= 0)
-    {
-        lz0 = x_kursor - x_pocz;
-        start = 1;
-    }
-    x_kursor = -1;
-    if (lz0 >= liczba_znakow) lz0 = liczba_znakow - 1;
-    if (HELP == 0) /* && EDIT==1) */
-    {
-        /* lz0 = strlen: kursor za spacjami z poczatku (liczby wyrownane do
-           prawej); lz0 - ccx >= 0: bez czytania przed tekstem dla lz0=0 */
-        ccx = strlen(text) - 1;
-        if (ccx > 0)
+        if (l->nEOS >= l->max)
         {
-            while (ccx > 0 && lz0 - ccx >= 0 && text[lz0 - ccx] == ' ') { ccx--; }
-            lz0 -= ccx;
+            /* pelne pole: wstawienie tylko kosztem spacji z poczatku */
+            l->nEOS = l->max;
+            if (l->text[0] != ' ' && l->text[0] != EOS)
+            {
+                bip(0);
+                return;
+            }
+            m_gotoxy(l->x_pocz, y_akt);
+            for (i = 0; i < lzp; i++)
+            {
+                l->text[i] = l->text[i + 1];
+                linia_echo(l, x_akt, i);
+                xplus();
+            }
         }
-        if (lz0 < 0) lz0 = 0;
+        else
+        {
+            for (i = l->nEOS; i > lzp; i--) l->text[i] = l->text[i - 1];
+            l->nEOS++;
+            l->text[l->nEOS] = EOS;
+            x = x_akt + 1;
+            for (i = lzp + 1; i < l->nEOS; i++, x++) linia_echo(l, x, i);
+        }
     }
-    /* kursor na ekranie zawsze na pozycji lz0 w tekscie (issue #128) */
-    x_akt = x_pocz + lz0;
-    if (x_akt > x_maxOkna) x_akt = x_maxOkna;
-    cc = 0;
-    lz = lz0;
-    lzp = 0;
-    term_cur(y_cursor, x_akt);
-    do
+    l->text[lzp] = c;
+    linia_echo(l, x_akt, lzp);
+    xplus();
+    term_cur(y_akt, x_akt);
+    l->lz = lzp + 1;
+    if (l->lz == l->max)
+    {
+        l->nEOS = l->lz;
+        l->text[l->nEOS] = EOS;
+        l->lz--;
+    }
+    l->start = 1;
+    if (l->nEOS < l->lz)
+    {
+        l->nEOS = l->lz;
+        l->text[l->nEOS] = EOS;
+    }
+}
+
+/* Klawisz dwubajtowy (SPEC + kod). Zwraca 1 - koniec wpisu (*ret). */
+static int linia_klawisz_spec(struct linia* l, int kod, int y_cursor, int* ret)
+{
+    int i;
+    switch (kod)
+    {
+    case LEFT: /* = BBS */
+        if (l->lz == 0) break;
+        l->lz--;
+        m_gotoxy(l->x_pocz + l->lz, y_akt);
+        break;
+    case FFR:
+        if (l->lz >= l->nEOS || x_akt >= x_maxOkna) break;
+        l->lz++;
+        if (l->lz == l->max) l->lz--;
+        xplus();
+        m_gotoxy(x_akt, y_akt);
+        break;
+    case Home:
+        l->lz = 0;
+        m_gotoxy(l->x_pocz, y_akt);
+        break;
+    case End:
+        x_akt = l->x_pocz + l->lz;
+        for (i = l->lz; i < l->nEOS; i++)
+        {
+            linia_echo(l, x_akt, i);
+            xplus();
+        }
+        l->lz = l->nEOS;
+        if (l->lz == l->max) l->lz--;
+        term_cur(y_akt, x_akt);
+        break;
+    case UP:
+    case DOWN:
+        if (EDIT == 1 && !l->haslo)
+        {
+            /* EDIT: przejscie do wiersza wyzej/nizej */
+            if (y_cursor == (kod == UP ? y_min : y_maxOkna)) break;
+            y_akt += kod == UP ? -1 : 1;
+            x_kursor = m_wherex();
+            *ret = l->nEOS;
+            return 1;
+        }
+        if (linia_cyfra(l, kod == UP ? 1 : -1))
+        {
+            *ret = l->nEOS;
+            return 1;
+        }
+        break;
+    case Del:
+        if (l->lz < l->nEOS) linia_usun(l);
+        break;
+    case Ins:
+        INSERT = -INSERT;
+        break;
+    default:
+        break;
+    }
+    return 0;
+}
+
+/* Petla wpisu; monit i tekst poczatkowy wypisuje czytaj_linie(). */
+static int linia_edycja(struct linia* l)
+{
+    int y_cursor, x_cursor, x_cur0, x_curM, y_cur0, y_curM, ret;
+    unsigned int c, cc, attr_old;
+
+    for (;;)
     {
         term_flush();
         x_cursor = x_akt; /* nie m_wherex(): Home/End/Prawo ruszaja tylko x_akt */
@@ -816,38 +946,26 @@ int czytaj_we(char* monit, char* text, int lz0, int liczba_znakow)
         y_maxOkna = y_curM;
         attryb = attr_old;
         m_gotoxy(x_cursor, y_cursor);
-        /*		 term_cur(y_cursor, x_cursor); */
-        /*     if(c==NLCR) c=CR/ *=GET_char()*/
-        ;
+
         if (c == CR)
         {
-            clear_cur(text[lz]);
-            if (start == 0)
-            {
-                lticks_min = Ltickm;
-                return -1;
-            }
-            cc = c;
-            continue;
+            if (l->start == 0) return -1;
+            break;
         }
         if (c == BS)
         {
-            if (lz == 0)
+            if (l->lz == 0)
             {
-                if (nEOS == 1)
-                {
-                    nEOS = 0;
-                    goto DEL;
-                }
-                else continue;
+                if (l->nEOS != 1) continue;
+                l->nEOS = 0;
             }
-            lzp = lz;
-            if (nEOS < liczba_znakow)
+            else if (l->nEOS < l->max)
             {
-                lz--;
-                m_gotoxy(x_akt - 1, y_akt); /* x_akt tez, jak w czytaj_has */
+                l->lz--;
+                m_gotoxy(x_akt - 1, y_akt);
             }
-            goto DEL;
+            linia_usun(l);
+            continue;
         }
         if (c == Esc)
         {
@@ -856,452 +974,87 @@ int czytaj_we(char* monit, char* text, int lz0, int liczba_znakow)
                 mAbort();
                 break;
             }
-            else
+            if (EDIT == 0 || l->haslo)
             {
-                if (EDIT == 0)
-                {
-                    text[0] = Esc;
-                    text[1] = EOS;
-                }
-                lticks_min = Ltickm;
-                return -2;
+                l->text[0] = Esc;
+                l->text[1] = EOS;
             }
+            return -2;
         }
-
         if (c == EOS || c == SPEC)
         {
-            c = Get_char(); /*c=cc&0x00FF*/
-            ;
-
-            if (c == BBS || c == LEFT)
-            {
-                if (lz == 0) continue;
-                lz--;
-                m_gotoxy(x_pocz + lz, y_cursor); /* term_cur(y_akt,x_akt+lz); */
-                continue;
-            }
-            if (c == FFR)
-            {
-                if (lz >= nEOS) continue;
-                if (x_akt >= x_maxOkna) continue;
-                clear_cur(text[lz]);
-                lz++;
-                if (lz == liczba_znakow) lz--;
-                xplus();
-                term_cur(y_akt, x_akt); /* m_gotoxy(x_akt,y_cursor); */
-                continue;
-            }
-            if (c == Home)
-            {
-                x_akt = x_pocz;
-                lz = 0;
-                term_cur(y_akt, x_akt); /*m_gotoxy(x_akt,y_cursor); */
-                continue;
-            }
-            if (c == End)
-            {
-                /*fprintf(mystderr,"lz=%d nEOS=%d, dltx=%d\n",lz,nEOS,strlen(text));*/
-                clear_cur(text[lz]);
-                lzp = lz;
-                x_akt = x_pocz + lz;
-                for (lz = lzp; lz < nEOS; lz++)
-                {
-                    term_type(y_akt, x_akt, &text[lz], 1, attryb);
-                    xplus();
-                }
-                lz = nEOS;
-                if (lz == liczba_znakow) lz--;
-                term_cur(y_akt, x_akt);
-                continue;
-            }
-            if (c == UP)
-            {
-                if (EDIT == 1)
-                {
-                    if (y_cursor == y_min) continue;
-                    y_akt--;
-                    x_kursor = m_wherex();
-                    lticks_min = Ltickm;
-                    return nEOS;
-                }
-                cc = text[lz];
-                if (cc < '0' || cc > '9') continue;
-                text[lz]++;
-                if (text[lz] > '9') text[lz] = '0';
-                goto INC;
-            }
-            if (c == DOWN)
-            {
-                if (EDIT == 1)
-                {
-                    if (y_cursor == y_maxOkna) continue;
-                    y_akt++;
-                    x_kursor = m_wherex();
-                    lticks_min = Ltickm;
-                    return nEOS;
-                }
-                cc = text[lz];
-                if (cc < '0' || cc > '9') continue;
-                text[lz]--;
-                if (text[lz] < '0') text[lz] = '9';
-            INC:
-                term_type(y_akt, x_akt, &text[lz], 1, attryb);
-                term_cur(y_akt, x_akt);
-                start = 1;
-                if (HELP == 0) continue;
-                HELP = 2;
-                x_kursor = m_wherex();
-                lticks_min = Ltickm;
-                return nEOS;
-            }
-            if (c == Del)
-            {
-                if (lz >= nEOS) continue;
-            DEL:
-                lzp = lz;
-                x = x_akt;
-                Clr_eol();
-                start = 1;
-                if (nEOS > 0)
-                {
-                    for (lz = lzp; lz < nEOS - 1; lz++, x++)
-                    {
-                        text[lz] = text[lz + 1];
-                        term_type(y_cursor, x, &text[lz], 1, attryb);
-                    }
-                    nEOS--;
-                    text[nEOS] = EOS;
-                    lz = lzp;
-                    term_cur(y_cursor, x_akt);
-                }
-                continue;
-            }
-            if (c == Ins)
-            {
-                INSERT = -INSERT;
-                continue;
-            }
+            if (linia_klawisz_spec(l, GET_char(), y_cursor, &ret)) return ret;
             continue;
         }
-        if (lz >= liczba_znakow)
+        if (l->lz >= l->max)
         {
-            lz = liczba_znakow - 1;
+            l->lz = l->max - 1;
             continue;
         }
-        c = cc;
-        if (isprint(cc))
-        {
-            if (INSERT < 0)
-            {
-                lzp = lz;
-                if (nEOS >= liczba_znakow)
-                {
-                    nEOS = liczba_znakow;
-                    if (text[0] != ' ' && text[nEOS] != ' ')
-                    {
-                        bip(0);
-                        continue;
-                    }
-                    m_gotoxy(x_pocz, y_cursor);
-                    /*					 term_cur(y_akt, x_akt); */
-                    for (lz = 0; lz < lzp; lz++)
-                    {
-                        text[lz] = text[lz + 1];
-                        term_type(y_cursor, x_akt, &text[lz], 1, attryb);
-                        xplus();
-                    }
-                }
-                else
-                {
-                    lzp = lz;
-                    for (lz = nEOS; lz > lzp; lz--) text[lz] = text[lz - 1];
-                    nEOS++;
-                    text[nEOS] = EOS;
-                    x = x_akt + 1;
-                    for (lz = lzp + 1; lz < nEOS; lz++, x++) term_type(y_cursor, x, &text[lz], 1, attryb);
-                }
-                lz = lzp;
-            }
-            text[lz] = c; /* term_cur(y_cursor,x_akt); */
-            term_type(y_cursor, x_akt, (char*)&cc, 1, attryb);
-            xplus();
-            term_cur(y_cursor, x_akt);
-            lz++;
-            if (lz == liczba_znakow)
-            {
-                nEOS = lz;
-                text[nEOS] = EOS;
-                lz--;
-            }
-            start = 1;
-            /*       fprintf(mystderr," lz=%d nEOS=%d c=%c tx[lz]=%c ",lz,nEOS,c,text[lz]);*/
-            if (nEOS < lz)
-            {
-                nEOS = lz;
-                text[nEOS] = EOS;
-            }
-        }
+        if (isprint(cc)) linia_znak(l, (char)cc);
     }
-    while (cc != CR);
-    text[nEOS] = EOS;
-    lticks_min = Ltickm;
-    return nEOS;
-} /*....end czytaj_we()....*/
+    l->text[l->nEOS] = EOS;
+    return l->nEOS;
+}
 
-/*------------------------------------------------------------------------*/
-int czytaj_has(char* text, int lz0, int liczba_znakow)
+static int czytaj_linie(char* monit, char* text, int lz0, int liczba_znakow, int haslo)
 {
-    int lz, nEOS = 0, lzp = 0, x, x_pocz, start = 0;
-    int y_cursor, x_cursor, x_cur0, x_curM, y_cur0, y_curM;
-    unsigned int c, cc, attr_old;
+    struct linia l;
+    int ccx, ret;
+
     lticks_min = kbtickm;
     if (x_maxOkna - x_akt + 1 < liczba_znakow) liczba_znakow = x_maxOkna - x_akt + 1;
-    nEOS = strlen(text);
-    if (nEOS >= liczba_znakow)
+    l.text = text;
+    l.max = liczba_znakow;
+    l.haslo = haslo;
+    l.start = 0;
+    l.nEOS = strlen(text);
+    if (l.nEOS >= l.max)
     {
-        text[liczba_znakow] = EOS;
-        nEOS = liczba_znakow;
+        text[l.max] = EOS;
+        l.nEOS = l.max;
     }
-    x_pocz = m_wherex();
-    /*  term_type(y_cursor,m_wherex(),text,0,attryb); / * ###### */
-    if (x_kursor < 0) x_akt = m_wherex();
-    else
+    if (monit != NULL && *monit != EOS) term_type(y_akt, x_akt, monit, 0, attryb);
+    l.x_pocz = m_wherex();
+    if (!haslo) term_type(y_akt, l.x_pocz, text, 0, attryb);
+    if (x_kursor >= 0)
     {
-        x_akt = x_kursor;
-        lz0 = x_akt - x_pocz;
-        start = 1;
+        lz0 = x_kursor - l.x_pocz;
+        l.start = 1;
     }
     x_kursor = -1;
-    if (x_akt > x_maxOkna) x_akt = x_maxOkna;
-    if (lz0 >= liczba_znakow) lz0 = liczba_znakow - 1;
-    lz = lz0;
-    lzp = 0;
-    term_cur(y_akt, x_akt);
-    do
+    if (lz0 >= l.max) lz0 = l.max - 1;
+    if (HELP == 0 && !haslo)
     {
-        term_flush();
-        x_cursor = x_akt;
-        y_cursor = m_wherey();
-        x_cur0 = x_akt0;
-        x_curM = x_maxOkna;
-        y_cur0 = y_akt0;
-        y_curM = y_maxOkna;
-        attr_old = attryb;
-        cc = Get_Char();
-        c = cc & 0x00FF;
-        x_akt0 = x_cur0;
-        x_maxOkna = x_curM;
-        y_akt0 = y_cur0;
-        y_maxOkna = y_curM;
-        term_cur(y_cursor, x_cursor);
-        attryb = attr_old;
-        /*     if(c==NLCR) c=CR/ *=GET_char()*/
-        ;
-        if (c == CR)
+        /* lz0 = strlen: kursor za spacjami z poczatku (liczby wyrownane do
+           prawej); lz0 - ccx >= 0: bez czytania przed tekstem dla lz0=0 */
+        ccx = l.nEOS - 1;
+        if (ccx > 0)
         {
-            clear_cur(EOS);
-            if (start == 0)
-            {
-                lticks_min = Ltickm;
-                return -1;
-            }
-            cc = c;
-            continue;
-        }
-        if (c == BS)
-        {
-            if (lz == 0)
-            {
-                if (nEOS == 1)
-                {
-                    nEOS = 0;
-                    goto DEL;
-                }
-                else continue;
-            }
-            lzp = lz;
-            if (nEOS < liczba_znakow)
-            {
-                lz--;
-                m_gotoxy(x_akt - 1, y_akt); /*  term_cur(y_akt,x_akt); */
-            }
-            goto DEL;
-        }
-        if (c == Esc)
-        {
-            if (ABORT == 1)
-            {
-                mAbort();
-                break;
-            }
-            else
-            {
-                text[0] = Esc;
-                text[1] = EOS;
-                lticks_min = Ltickm;
-                return -2;
-            }
-        }
-        if (c == EOS || c == SPEC)
-        {
-            c = Get_char(); /*c=cc&0x00FF*/
-            ;
-            if (c == BBS || c == LEFT)
-            {
-                if (lz == 0) continue;
-                lz--;
-                m_gotoxy(x_pocz + lz, y_akt); term_cur(y_akt, x_akt);
-                continue;
-            }
-            if (c == FFR)
-            {
-                if (lz >= nEOS) continue;
-                if (x_akt >= x_maxOkna) continue;
-                lz++;
-                if (lz == liczba_znakow) lz--;
-                xplus();
-                m_gotoxy(x_akt, y_akt);
-                term_cur(y_akt, x_akt);
-                continue;
-            }
-            if (c == Home)
-            {
-                x_akt = x_pocz;
-                lz = 0;
-                m_gotoxy(x_akt, y_akt);
-                term_cur(y_akt, x_akt);
-                continue;
-            }
-            if (c == End)
-            {
-                /*fprintf(mystderr,"lz=%d nEOS=%d, dltx=%d\n",lz,nEOS,strlen(text));*/
-                lzp = lz;
-                x_akt = x_pocz + lz;
-                for (lz = lzp; lz < nEOS; lz++)
-                {
-                    term_type(y_akt, x_akt, "*", 1, attryb);
-                    xplus();
-                }
-                lz = nEOS;
-                if (lz == liczba_znakow) lz--;
-                term_cur(y_akt, x_akt);
-                continue;
-            }
-            if (c == UP)
-            {
-                cc = text[lz];
-                if (cc < '0' || cc > '9') continue;
-                text[lz]++;
-                if (text[lz] > '9') text[lz] = '0';
-                goto INC;
-            }
-            if (c == DOWN)
-            {
-                cc = text[lz];
-                if (cc < '0' || cc > '9') continue;
-                text[lz]--;
-                if (text[lz] < '0') text[lz] = '9';
-            INC:
-                term_type(y_akt, x_akt, "*", 1, attryb);
-                m_gotoxy(x_akt, y_akt);
-                start = 1;
-                if (HELP == 0) continue;
-                HELP = 2;
-                x_kursor = m_wherex();
-                lticks_min = Ltickm;
-                return nEOS;
-            }
-            if (c == Del)
-            {
-                if (lz >= nEOS) continue;
-            DEL:
-                lzp = lz;
-                x = x_akt;
-                Clr_eol();
-                start = 1;
-                if (nEOS > 0)
-                {
-                    for (lz = lzp; lz < nEOS - 1; lz++, x++)
-                    {
-                        text[lz] = text[lz + 1];
-                        term_type(y_akt, x, "*", 1, attryb);
-                    }
-                    nEOS--;
-                    text[nEOS] = EOS;
-                    lz = lzp;
-                    term_cur(y_akt, x_akt);
-                }
-                continue;
-            }
-            if (c == Ins)
-            {
-                INSERT = -INSERT;
-                continue;
-            }
-            continue;
-        }
-        if (lz >= liczba_znakow)
-        {
-            lz = liczba_znakow - 1;
-            continue;
-        }
-        c = cc;
-        if (isprint(cc))
-        {
-            if (INSERT < 0)
-            {
-                lzp = lz;
-                if (nEOS >= liczba_znakow)
-                {
-                    nEOS = liczba_znakow;
-                    if (text[0] != ' ' && text[0] != EOS)
-                    {
-                        bip(0);
-                        continue;
-                    }
-                    m_gotoxy(x_pocz, y_akt);
-                    for (lz = 0; lz < lzp; lz++)
-                    {
-                        text[lz] = text[lz + 1];
-                        term_type(y_akt, x_akt, "*", 1, attryb);
-                        xplus();
-                    }
-                }
-                else
-                {
-                    lzp = lz;
-                    for (lz = nEOS; lz > lzp; lz--) text[lz] = text[lz - 1];
-                    nEOS++;
-                    text[nEOS] = EOS;
-                    x = x_akt + 1;
-                    for (lz = lzp + 1; lz < nEOS; lz++, x++) term_type(y_akt, x, "*", 1, attryb);
-                }
-                lz = lzp;
-            }
-            text[lz] = c;
-            term_type(y_akt, x_akt, "*", 1, attryb);
-            xplus();
-            term_cur(y_akt, x_akt);
-            lz++;
-            if (lz == liczba_znakow)
-            {
-                nEOS = lz;
-                text[nEOS] = EOS;
-                lz--;
-            }
-            start = 1;
-            if (nEOS < lz)
-            {
-                nEOS = lz;
-                text[nEOS] = EOS;
-            }
+            while (ccx > 0 && lz0 - ccx >= 0 && text[lz0 - ccx] == ' ') { ccx--; }
+            lz0 -= ccx;
         }
     }
-    while (cc != CR);
-    text[nEOS] = EOS;
+    if (lz0 < 0) lz0 = 0;
+    /* kursor na ekranie zawsze na pozycji lz w tekscie (issue #128) */
+    l.lz = lz0;
+    x_akt = l.x_pocz + lz0;
+    if (x_akt > x_maxOkna) x_akt = x_maxOkna;
+    term_cur(y_akt, x_akt);
+    ret = linia_edycja(&l);
     lticks_min = Ltickm;
-    return nEOS;
-} /*....end czytaj_has()....*/
+    return ret;
+}
+
+int czytaj_we(char* monit, char* text, int lz0, int liczba_znakow)
+{
+    return czytaj_linie(monit, text, lz0, liczba_znakow, 0);
+}
+
+int czytaj_has(char* text, int lz0, int liczba_znakow)
+{
+    return czytaj_linie(NULL, text, lz0, liczba_znakow, 1);
+}
 /*------------------------------------------------------------------------*/
 int podzial_na_slowa(char* text, char* slowa[], int max_l_slow, char f, char male)
 {
