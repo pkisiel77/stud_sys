@@ -1,6 +1,6 @@
 """mscanf() i bscanf() silnika formularzy w pseudoterminalu.
 
-usage: ui_scanf.py <scanf_probe> [--pokaz]
+usage: ui_scanf.py <scanf_probe> [PL|EN] [--pokaz]
 
 Testy przed refaktoringiem (issue #88): kazdy przypadek uruchamia
 scanf_probe z formatem (i tekstem poczatkowym bscanf), wysyla klawisze
@@ -12,6 +12,7 @@ Utrwalone jest obecne zachowanie, takze bledy (oznaczone "BLAD:") -
 poprawki osobno, przed wspolnym rdzeniem mscanf/bscanf.
 """
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -98,6 +99,11 @@ PRZYPADKI = [
 ]
 
 
+def po_angielsku(wiersz):
+    """Oczekiwania sa po polsku; komunikat L_WEWY_BAD_DATA w buildzie EN."""
+    return re.sub(r"Bledna dana \((.*)\) typu (.)", r"Bad data (\1) of type \2", wiersz)
+
+
 def ekran(prog):
     return [f"{y}:{line.rstrip()}" for y, line in enumerate(prog.screen.display)
             if y > 0 and line.strip()]
@@ -131,12 +137,16 @@ def uruchom(binary, args, klawisze):
 def main():
     binary = os.path.abspath(sys.argv[1])
     pokaz = "--pokaz" in sys.argv[2:]
+    en = "EN" in (a.upper() for a in sys.argv[2:])
     zle = 0
     for nazwa, args, klawisze, oczekiwane in PRZYPADKI:
         faktyczne = uruchom(binary, args, klawisze)
         if pokaz:
             print(f"    ({nazwa!r}, {args!r}, {klawisze!r},\n     {faktyczne!r}),")
-        elif faktyczne != oczekiwane:
+            continue
+        if en:
+            oczekiwane = [po_angielsku(w) for w in oczekiwane]
+        if faktyczne != oczekiwane:
             print(f"FAIL {nazwa}: {faktyczne!r}, oczekiwane {oczekiwane!r}")
             zle += 1
     if zle:
