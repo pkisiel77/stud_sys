@@ -927,7 +927,7 @@ int okno_tabl_znak(signed char wpis, int y, int x0,
                    char* monit_pocz, int ind_min, int ind_max, char opcje[],
                    char* format_tabl, char* objasn[], int liczba_obj)
 {
-    int ret, size, dlopt, txl, xp_ind, xp_naz;
+    int ret, size = 0, dlopt, txl, xp_ind, xp_naz;
     char text[80], znakp;
     char znk, znp, znf, sukces, *znak, hash = '*';
     char opis_danej[80], nznak, *taknie = "<t/n>? ";
@@ -1124,7 +1124,11 @@ WP:
             Okno(y, xp, y, xp, attr_d);
             term_cur(y, xp);
             term_flush();
-            zn = GET_char();
+            /* GET_char() zwraca -1 po 50 ms bez klawisza (DOS blokowal):
+               czekamy na klawisz, bo 255 kasowalo wpisany znak (#138);
+               nie czekaj_na_klawisz() - polyka kod skaningowy strzalek */
+            while ((zn = GET_char()) == -1)
+                ;
             zn = zn & 0x00ff;
             if (zn == Esc)
             {
@@ -1140,7 +1144,8 @@ WP:
             if (zn == NLCR) zn = CR/*Get_Char()*/;
             if (zn == CR)
             {
-                if (nznak != '?') zn = nznak;
+                /* EOS jako znak = SPEC: GETchar() zjadlby nastepny klawisz */
+                if (nznak != '?' && nznak != EOS) zn = nznak;
                 if (sukces == 1) break;
             }
             if (zn == EOS || zn == SPEC)
@@ -1190,7 +1195,13 @@ WP:
                     }
                 }
             }
-            else nznak = sprawdz_znak(zn, opcje, dlopt, &sukces, &iopt);
+            else
+            {
+                /* zly klawisz nie zmienia znaku (bylo EOS - Enter zjadal
+                   nastepny klawisz); Enter przyjmuje to, co widac */
+                znk = sprawdz_znak(zn, opcje, dlopt, &sukces, &iopt);
+                if (sukces != 0) nznak = znk;
+            }
         }
         while (sukces == 0);
         term_type(y, xp, &nznak, 1, attr_d);

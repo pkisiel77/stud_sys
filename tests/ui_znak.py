@@ -47,6 +47,45 @@ PRZYPADKI = [
      ['2:Kod [0-4]2 dwa', '20:R=21 T=[2] I=0']),
     ('z wpis 1 Esc', pole(1), ['3', 'ESC'],
      ['2:Kod [0-4]3 trzy   ??', '20:R=-21 T=[2] I=0']),
+    # wpis 1: znak, Enter, potwierdzenie t/n (#138: wczesniej Enter nie konczyl)
+    ('z wpis 1 znak t', pole(1), ['3', 'ENT', 'EKRAN', 't'],
+     ['>2:Kod [0-4]3 trzy  <t/n>?', '2:Kod [0-4]3 trzy   ??', '20:R=21 T=[3] I=0']),
+    ('z wpis 1 znak n', pole(1), ['3', 'ENT', 'n', '4', 'ENT', 't'],
+     ['2:Kod [0-4]4 cztery ??', '20:R=21 T=[4] I=0']),
+    ('z wpis 1 bez potw', pole(1, bez='1'), ['3', 'ENT'],
+     ['2:Kod [0-4]3 trzy   ??', '20:R=21 T=[3] I=0']),
+    ('z wpis 1 bez zmiany', pole(1), ['ENT'],
+     ['2:Kod [0-4]2 dwa    ??', '20:R=0 T=[2] I=0']),
+    ('z wpis 1 zly znak', pole(1), ['9', '1', 'ENT', 't'],
+     ['2:Kod [0-4]1 jeden  ??', '20:R=21 T=[1] I=0']),
+    # zly klawisz i Enter: przyjmuje widoczny znak (bez zmiany = 0); wczesniej Enter nic nie dawal
+    ('z zly znak Enter', pole(1), ['9', 'ENT'],
+     ['2:Kod [0-4]2 dwa    ??', '20:R=0 T=[2] I=0']),
+    ('z pusty znak Enter', pole(1, znak=''), ['ENT', '1', 'ENT', 't'],
+     ['2:Kod [0-4]1 jeden  !?', '20:R=21 T=[1] I=0']),
+    ('z wpis 1 gora', pole(1), ['UP', 'UP', 'ENT', 't'],
+     ['2:Kod [0-4]4 cztery ??', '20:R=21 T=[4] I=0']),
+    ('z wpis 1 gora zawija', pole(1, znak='4'), ['UP', 'ENT', 't'],
+     ['2:Kod [0-4]0 zero   ??', '20:R=21 T=[0] I=0']),
+    ('z wpis 1 dol', pole(1), ['DOWN', 'ENT', 't'],
+     ['2:Kod [0-4]1 jeden  ??', '20:R=21 T=[1] I=0']),
+    ('z wpis 1 dol zawija', pole(1, znak='0'), ['DOWN', 'ENT', 't'],
+     ['2:Kod [0-4]4 cztery ??', '20:R=21 T=[4] I=0']),
+    ('z znak spoza opcji', pole(1, znak='7'), ['ENT', '1', 'ENT', 't'],
+     ['2:Kod [0-4]1 jeden  !?', '20:R=21 T=[1] I=0']),
+    ('z # pytajnik', pole(1, monit='#Kod [%s] ?? '), ['ENT', '1', 'ENT', 't'],
+     ['2:Kod [0-4]1 jeden  !?', '20:R=21 T=[1] I=0']),
+    ('z brak objasnien', pole(1, obj=[]), ['3', 'ENT', 't'],
+     ['2:Kod [0-4]3 !?', '20:R=14 T=[3] I=0']),
+    ('z objasnienie brak', pole(1, obj=['0 zero', '1 jeden']), ['3', 'ENT', 't'],
+     ['2:Kod [0-4]3  ???  !?', '20:R=20 T=[3] I=0']),
+    ('Z wpis 1', tabl(1), ['3', 'ENT', 't'],
+     ['2:Kody [0-3]  k[1]=3 trzy', '20:R=25 T=[0323] I=1']),
+    ('Z wpis -1 indeks', tabl(-1), ['2', 'ENT', 'EKRAN', '4', 'ENT', 't'],
+     ['>2:Kody [0-3]  k[2]=2 dwa', '2:Kody [0-3]  k[2]=4 cztery', '20:R=25 T=[0143] I=2']),
+    ('z lista opcji', pole(1, opcje='a,b,x-z', znak='b', obj=['a A', 'b B', 'x X', 'y Y', 'z Z']),
+     ['UP', 'UP', 'ENT', 't'],
+     ['2:Kod [a,b,x-z]y Y     ??', '20:R=24 T=[y] I=0']),
     # Esc przy znaku spoza opcji (lub '#'): wartosc zmieniana na '?'
     ('z spoza opcji Esc', pole(1, znak='7'), ['ESC'],
      ['2:Kod [0-4]7  ???   !?', '20:R=-21 T=[?] I=0']),
@@ -101,6 +140,8 @@ def uruchom(binary, args, klawisze):
             prog.pump(0.1)
         if "KONIEC" not in prog.text():
             fail(f"{args} {klawisze}: okno_tabl_znak nie wrocilo", prog)
+        # ncurses moze wyslac wiersz 0 przed reszta odswiezenia - doczytaj
+        prog.pump(0.5)
         wynik = migawki + ekran(prog)
         prog.type("q")
         status = prog.wait_exit()
