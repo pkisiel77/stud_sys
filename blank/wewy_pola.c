@@ -921,324 +921,276 @@ int okno_help(int Yp, int Xp, int Xm, unsigned int attr, unsigned int attr_o,
 }
 
 /* ------------------------------------------------------------------- */
+/* Pole znakowe okno_tabl_znak(): stan wspolny pomocniczych funkcji. */
+struct pole_znak
+{
+    int y, xp, xp_naz, xmax, size, txl, dltn;
+    int liczba_obj, ind_size, ind_min, ind_max, dim, dlopt, iopt;
+    unsigned int attr_d, attr, attrtx;
+    char *znak, znakp, *opcje, **objasn, *text, *taknie, *tabl;
+    char *f_nazwy, *f_ind, *fk_nazwy;
+    int* index;
+};
+
+/* Objasnienie znaku od kolumny x (" ??? " gdy go nie ma); 1 - znalezione. */
+static int znak_objasnienie(const struct pole_znak* p, int x, char nznak)
+{
+    int i;
+    for (i = 0; i < p->liczba_obj && p->objasn[i][0] != EOS; i++)
+    {
+        if (p->objasn[i][0] == nznak)
+        {
+            Term_Typef(p->y, x, &p->objasn[i][2], p->size - 1, p->attr);
+            return 1;
+        }
+    }
+    Term_Typef(p->y, x, " ??? ", p->size - 1, p->attr);
+    return 0;
+}
+
+/* Wydruk znaku z objasnieniem i koncowka monitu (" ?? ", " !? " gdy znak
+   bez objasnienia; wpis 2 - spacje). *sukces: 2 - jest objasnienie, 0 - nie.
+   Zwraca kolumne za wydrukiem. */
+static int znak_wydruk(struct pole_znak* p, char nznak, int wpis, char* sukces)
+{
+    unsigned int att = p->attrtx;
+    int i;
+    term_type(p->y, p->xp, &nznak, 1, p->attr_d);
+    *sukces = 0;
+    if (p->size > 0 && nznak != ' ')
+    {
+        term_type(p->y, m_wherex(), " ", 1, p->attrtx);
+        if (znak_objasnienie(p, m_wherex(), nznak)) *sukces = 2;
+    }
+    if (wpis == 2)
+    {
+        for (i = 0; i < p->txl; i++)
+        {
+            if (i + p->xmax + 1 < X_maxBlank) term_type(p->y, p->xmax + 1 + i, " ", 1, p->attrtx);
+        }
+        return m_wherex();
+    }
+    if (*sukces == 0)
+    {
+        p->text[1] = '!';
+        att = ATTR_A;
+    }
+    for (i = 0; i < p->txl; i++)
+    {
+        if (i + p->xmax + 1 < X_maxBlank) term_type(p->y, p->xmax + 1 + i, &p->text[i], 1, att);
+    }
+    if (*sukces == 0) p->text[1] = '?';
+    return m_wherex();
+}
+
+/* Menu pod polem: wpis 3 - objasnien (wybor znaku), wpis 4 - indeksow
+   tablicy. Zwraca x_konc, 0 - bez zmiany, -1 - Esc (albo menu zablokowane). */
+static int znak_menu(struct pole_znak* p, int wpis, char blok, int x_konc)
+{
+    int ret;
+    char nznak, sukces;
+    if (p->y >= MY_MAX) return x_konc;
+    if (wpis == 3 && p->objasn != NULL)
+    {
+        do
+        {
+            ret = okno_help(p->y + 1, p->xp - 1, p->xmax + 1, p->attrtx, p->attr, 'z',
+                            0, p->liczba_obj - 1, 0, 0, NULL, 0, 1,
+                            p->liczba_obj, NULL, NULL, p->objasn, 0, NULL, 0, NULL, NULL, NULL);
+            if (blok == 1 || ret < 0) return -1;
+            if (*p->znak == p->objasn[ret][0]) return 0;
+            nznak = sprawdz_znak(p->objasn[ret][0], p->opcje, p->dlopt, &sukces, &p->iopt);
+            if (sukces == 0) nznak = p->znakp;
+            *p->znak = nznak;
+        }
+        while (sukces == 0);
+    }
+    if (wpis == 4 && p->ind_size > 0)
+    {
+        ret = okno_help(p->y + 1, p->xp_naz - 1, p->xmax + 1, p->attrtx, p->attr, 'z',
+                        p->ind_min, p->ind_max, 0, 0, NULL, 0, 1, p->liczba_obj,
+                        NULL, NULL, p->objasn, 0, p->tabl, p->dim, p->f_nazwy, p->f_ind,
+                        p->fk_nazwy);
+        if (ret < 0) return -1;
+        if (ret + p->ind_min == *p->index) return 0;
+        *p->index = ret + p->ind_min;
+    }
+    return x_konc;
+}
+
+/* Nastepna (strzalka w gore) / poprzednia (w dol) opcja po nznak, z
+   zawijaniem; zakresy "a-z" znak po znaku. Aktualizuje p->iopt. */
+static char znak_opcja_nast(struct pole_znak* p, char nznak)
+{
+    const char* o = p->opcje;
+    if (o[p->iopt + 1] == '-')
+    {
+        nznak++;
+        if (nznak < o[p->iopt + 2]) return nznak;
+    }
+    p->iopt += 2;
+    if (p->iopt >= p->dlopt) p->iopt = 0;
+    return o[p->iopt];
+}
+
+static char znak_opcja_poprz(struct pole_znak* p, char nznak)
+{
+    const char* o = p->opcje;
+    char znk = nznak - 1;
+    if (p->iopt > 1 && o[p->iopt - 1] == '-' && znk > o[p->iopt - 2]) return znk;
+    if (o[p->iopt + 1] == '-' && znk > o[p->iopt]) return znk;
+    p->iopt -= 2;
+    if (p->iopt < 0) p->iopt = p->dlopt - 1;
+    return o[p->iopt];
+}
+
+/* Klawisz edycji z kursorem na polu. GET_char() zwraca -1 po 50 ms bez
+   klawisza (DOS blokowal) - czekamy (#138); nie czekaj_na_klawisz(), bo
+   polyka kod skaningowy strzalek. */
+static int znak_klawisz(const struct pole_znak* p)
+{
+    int zn;
+    Okno(p->y, p->xp, p->y, p->xp, p->attr_d);
+    term_cur(p->y, p->xp);
+    term_flush();
+    while ((zn = GET_char()) == -1)
+        ;
+    return zn & 0x00ff;
+}
+
+/* Edycja znaku: klawisz z opcji, strzalki, Enter z potwierdzeniem <t/n>.
+   Zwraca x_konc, 0 - bez zmiany, -x_konc - Esc. */
+static int znak_edycja(struct pole_znak* p, char nznak, char sukces, int x_konc)
+{
+    int zn, enter;
+    char znk, tn;
+    for (;;)
+    {
+        zn = znak_klawisz(p);
+        if (zn == Esc)
+        {
+            if (sukces == 0) *p->znak = p->znakp;
+            return -x_konc;
+        }
+        if (zn == NLCR) zn = CR;
+        if (zn == SPEC)
+        {
+            zn = GETchar() & 0x00ff;
+            if ((zn == UP || zn == DOWN) && p->liczba_obj > 0)
+            {
+                nznak = zn == UP ? znak_opcja_nast(p, nznak) : znak_opcja_poprz(p, nznak);
+                x_konc = znak_wydruk(p, nznak, 1, &sukces);
+            }
+            continue;
+        }
+        enter = zn == CR;
+        if (!enter || sukces != 1)
+        {
+            /* Enter przyjmuje widoczny znak, jesli jest w opcjach (EOS jako
+               znak = SPEC); zly klawisz nie zmienia znaku */
+            if (enter && nznak != '?' && nznak != EOS) zn = nznak;
+            znk = sprawdz_znak((char)zn, p->opcje, p->dlopt, &sukces, &p->iopt);
+            if (sukces == 0) continue;
+            nznak = znk;
+        }
+        term_type(p->y, p->xp, &nznak, 1, p->attr_d);
+        if (p->objasn != NULL) znak_objasnienie(p, p->xp + 2, nznak);
+        if (!enter) continue;
+        if (*p->znak == nznak) return 0;
+        if (bez_potwierdzania == 1) tn = 't';
+        else tn = potwierdz_tn(p->y, p->xmax + 1, p->taknie, p->dltn,
+                               p->xmax + p->dltn > X_maxBlank ? X_maxBlank - p->xmax : p->dltn,
+                               p->attrtx);
+        if (tn == 'n') continue;
+        if (tn == Esc) return -x_konc;
+        *p->znak = nznak;
+        return x_konc;
+    }
+}
+
 int okno_tabl_znak(signed char wpis, int y, int x0,
                    unsigned int attr_d, unsigned int attr,
                    unsigned int attrtx, int* index, char* tabl, int dim,
                    char* monit_pocz, int ind_min, int ind_max, char opcje[],
                    char* format_tabl, char* objasn[], int liczba_obj)
 {
-    int ret, size = 0, dlopt, txl, xp_ind, xp_naz;
-    char text[80], znakp;
-    char znk, znp, znf, sukces, *znak, hash = '*';
-    char opis_danej[80], nznak, *taknie = "<t/n>? ";
-    char f_nazwy[40], *f_ind = NULL, *fk_nazwy = NULL, *fmon;
-    int xmax, xp, i, k, x_konc, zn, znw, lopt, iopt;
-    int iobl, dltn = 0, dx_ind = 0, x, ind_size, dl_zakr;
-    unsigned int att;
-    char blok = 0;
+    struct pole_znak p;
+    char text[80], opis_danej[80], f_nazwy[40], hash = '*', nznak, sukces;
+    char *fmon, *koniec, blok = 0;
+    int k, dx_ind = 0, dl_zakr, xp_ind, x_konc, i;
     if (wpis < -2)
     {
         blok = 1;
         wpis = -wpis;
     }
-    znak = (tabl + (*index) * dim);
-    fmon = formaty_tabl(f_nazwy, monit_pocz, &ind_min, &ind_max, index,
-                        &ind_size, &hash, format_tabl, opis_danej, &dl_zakr, &f_ind,
-                        &fk_nazwy, &dx_ind);
+    memset(&p, 0, sizeof(p));
+    p.y = y;
+    p.attr_d = attr_d;
+    p.attr = attr;
+    p.attrtx = attrtx;
+    p.index = index;
+    p.tabl = tabl;
+    p.dim = dim;
+    p.opcje = opcje;
+    p.objasn = objasn;
+    p.liczba_obj = liczba_obj;
+    p.text = text;
+    p.taknie = "<t/n>? ";
+    p.f_nazwy = f_nazwy;
+    p.ind_min = ind_min;
+    p.ind_max = ind_max;
+    p.znak = tabl + (*index) * dim;
+    fmon = formaty_tabl(f_nazwy, monit_pocz, &p.ind_min, &p.ind_max, index,
+                        &p.ind_size, &hash, format_tabl, opis_danej, &dl_zakr, &p.f_ind,
+                        &p.fk_nazwy, &dx_ind);
+    p.znak = tabl + (*index) * dim; /* formaty_tabl() moglo poprawic indeks */
     if (fmon != NULL)
         snprintf(&opis_danej[dl_zakr], sizeof(opis_danej) - dl_zakr, fmon, opcje);
     else
         snprintf(&opis_danej[dl_zakr], sizeof(opis_danej) - dl_zakr, "[%s] ", opcje);
-    lopt = liczba_obj;
     k = 1; /* rozm_pola znaku */
-    xmax = wydruk_monitu(wpis, opis_danej, dl_zakr, taknie, &dltn, text, &x0,
-                         dx_ind, &size, &k, y, &xp_naz, &xp, &txl, attrtx,
-                         0, 0, 'z', liczba_obj, NULL, NULL, objasn);
-    if (xmax == 0) return 0;
-    dltn = 0;
-    if (bez_potwierdzania == 0) dltn = strlen(taknie);
-    iobl = 0;
-    if (hash == '#') iobl = 1;
-    if (iobl == 1 && wpis != 2) nznak = '?';
-    else nznak = *znak;
-    znakp = nznak;
-    iopt = 0;
-    dlopt = 0;
-    for (i = 0; i < 100; i++) { if (opcje[i] == EOS) break; }
-    if (i == 100) i = 0;
-    dlopt = i;
-    for (iopt = 0; iopt < dlopt; iopt += 2)
+    p.xmax = wydruk_monitu(wpis, opis_danej, dl_zakr, p.taknie, &p.dltn, text, &x0,
+                           dx_ind, &p.size, &k, y, &p.xp_naz, &p.xp, &p.txl, attrtx,
+                           0, 0, 'z', liczba_obj, NULL, NULL, objasn);
+    if (p.xmax == 0) return 0;
+    p.dltn = bez_potwierdzania == 0 ? (int)strlen(p.taknie) : 0;
+    nznak = (hash == '#' && wpis != 2) ? '?' : *p.znak;
+    koniec = memchr(opcje, EOS, 100);
+    p.dlopt = koniec != NULL ? (int)(koniec - opcje) : 0;
+    /* opcja biezacego znaku; spoza opcji - przy Esc zostanie '?' */
+    p.znakp = nznak;
+    p.iopt = 0;
+    sprawdz_znak(nznak, opcje, p.dlopt, &sukces, &p.iopt);
+    if (sukces == 0) p.znakp = '?';
+    xp_ind = p.xp;
+    if (p.ind_size > 0)
     {
-        znk = opcje[iopt];
-        if (znk == nznak) break;
-        else
-        {
-            if (opcje[iopt + 1] == '-')
-            {
-                znp = znk + 1;
-                znf = opcje[iopt + 2];
-                for (znk = znp; znk < znf; znk++) { if (znk == nznak) break; }
-                if (znk < znf) break;
-            }
-        }
+        xp_ind = wydruk_indexu(y, p.xp_naz, attr, attrtx, f_nazwy, p.f_ind, *index,
+                               p.fk_nazwy);
+        Okno(y, xp_ind, y, p.xmax, attr);
+        term_type(y, p.xp + 1, p.fk_nazwy, 0, attrtx);
     }
-    if (iopt >= dlopt)
-    {
-        iopt = 0;
-        znakp = '?';
-    }
-    xp_ind = xp;
-    if (ind_size > 0)
-    {
-        xp_ind = wydruk_indexu(y, xp_naz, attr, attrtx, f_nazwy, f_ind, *index, fk_nazwy);
-        Okno(y, xp_ind, y, xmax, attr);
-        ret = xp_ind;
-        term_type(y, xp + 1, fk_nazwy, 0, attrtx);
-    }
-    xmax += size;
-OP:
-    term_type(y, xp, &nznak, 1, attr_d); /* wydruk objasnienia znaku */
-    sukces = 0;
-    if (size > 0 && nznak != ' ')
-    {
-        term_type(y, m_wherex(), " ", 1, attrtx);
-        for (i = 0; i < liczba_obj; i++)
-        {
-            if (objasn[i][0] == EOS)
-            {
-                Term_Typef(y, m_wherex(), " ??? ", size - 1, attr);
-                k = 5;
-                break;
-            }
-            if (objasn[i][0] == nznak)
-            {
-                Term_Typef(y, m_wherex(), &objasn[i][2], size - 1, attr);
-                sukces = 2;
-                break;
-            }
-        }
-        if (i == liczba_obj)
-        {
-            Term_Typef(y, m_wherex(), " ??? ", size - 1, attr);
-            k = 5;
-        }
-    }
-    if (wpis == 2)
-    {
-        for (i = 0; i < txl; i++)
-        {
-            if (i + xmax + 1 < X_maxBlank) term_type(y, xmax + 1 + i, " ", 1, attrtx);
-        }
-        return m_wherex();
-    }
-    att = attrtx;
-    if (sukces == 0)
-    {
-        text[1] = '!';
-        att = ATTR_A;
-    }
-    for (i = 0; i < txl; i++)
-    {
-        if (i + xmax + 1 < X_maxBlank) term_type(y, xmax + 1 + i, &text[i], 1, att);
-    }
-    if (sukces == 0) text[1] = '?';
-    x_konc = m_wherex();
-    if (wpis == 0) return x_konc;
-    /* ---------------------------- menu ------------------------------- */
-    if (wpis > 2)
-    {
-        if (y < MY_MAX)
-        {
-            if (wpis == 3 && objasn != NULL)
-            {
-                do
-                {
-                    ret = okno_help(y + 1, xp - 1, xmax + 1, attrtx, attr, 'z',
-                                    0, liczba_obj - 1, 0, 0, NULL, 0, 1,
-                                    liczba_obj, NULL, NULL, objasn, 0, NULL, 0, NULL, NULL, NULL);
-                    /*ret=okno_menu(objasn, liczba_obj, 0, attrtx, attr, y+1, xp-1, xmax+1,
-                                   NULL, 0); */
-                    if (blok == 1) ret = -1;
-                    if (ret >= 0)
-                    {
-                        if (*znak == objasn[ret][0]) return 0;
-                        else
-                        {
-                            nznak = objasn[ret][0]; /* zn=objasn[ret][0]; */
-                            nznak = sprawdz_znak(nznak, opcje, dlopt, &sukces, &iopt);
-                            if (sukces == 0) nznak = znakp;
-                            *znak = nznak;
-                        }
-                    }
-                    else
-                    {
-                        x_konc = -1;
-                        break;
-                    }
-                }
-                while (sukces == 0);
-            }
-            if (wpis == 4 && ind_size > 0)
-            {
-                ret = okno_help(y + 1, xp_naz - 1, xmax + 1, attrtx, attr, 'z',
-                                ind_min, ind_max, 0, 0, NULL, 0, 1, liczba_obj,
-                                NULL, NULL, objasn, 0, tabl, dim, f_nazwy, f_ind, fk_nazwy);
-                if (ret >= 0)
-                {
-                    if (ret + ind_min == (*index)) x_konc = 0;
-                    else *index = ret + ind_min;
-                }
-                else x_konc = -1;
-            }
-        }
-        wpis = 1;
-        return x_konc;
-    }
-    /* ----------------------------------------------------------------- */
-    /* -------------------- Obsluga wpisu indeksu ---------------------- */
-    if (ind_size > 0 && wpis == -1)
+    p.xmax += p.size;
+    x_konc = znak_wydruk(&p, nznak, wpis, &sukces);
+    if (wpis == 0 || wpis == 2) return x_konc;
+    if (wpis > 2) return znak_menu(&p, wpis, blok, x_konc);
+    if (p.ind_size > 0 && wpis == -1) /* najpierw indeks tablicy */
     {
         i = *index;
-        ret = wpis_indexu(y, xp_ind, ind_size, index, (char*)index, 0, ind_min, ind_max, tabl,
-                          dim, xp, xp + 1, f_ind, NULL, attrtx, attr, liczba_obj, NULL, NULL,
-                          objasn, 'z', dltn, 0, 0, size);
-        if (ret < 0)
+        if (wpis_indexu(y, xp_ind, p.ind_size, index, (char*)index, 0, p.ind_min, p.ind_max,
+                        tabl, dim, p.xp, p.xp + 1, p.f_ind, NULL, attrtx, attr, liczba_obj,
+                        NULL, NULL, objasn, 'z', p.dltn, 0, 0, p.size) < 0)
         {
             *index = i;
             return -5;
-        } /* tu bylo -1; */
+        }
         if (*index != i)
         {
-            znak = tabl + (*index) * dim;
-            nznak = *znak;
-        }
-        wpis = 1;
-    }
-    /* ----------------------------------------------------------------- */
-WP:
-    do
-    {
-        do
-        {
-            /* m_gotoxy(xd,y); */
-            Okno(y, xp, y, xp, attr_d);
-            term_cur(y, xp);
-            term_flush();
-            /* GET_char() zwraca -1 po 50 ms bez klawisza (DOS blokowal):
-               czekamy na klawisz, bo 255 kasowalo wpisany znak (#138);
-               nie czekaj_na_klawisz() - polyka kod skaningowy strzalek */
-            while ((zn = GET_char()) == -1)
-                ;
-            zn = zn & 0x00ff;
-            if (zn == Esc)
-            {
-                if (sukces == 0)
-                {
-                    *znak = opcje[0];
-                    *znak = znakp;
-                }
-                return -x_konc;
-            }
-            znw = zn;
-            i = dlopt;
-            if (zn == NLCR) zn = CR/*Get_Char()*/;
-            if (zn == CR)
-            {
-                /* EOS jako znak = SPEC: GETchar() zjadlby nastepny klawisz */
-                if (nznak != '?' && nznak != EOS) zn = nznak;
-                if (sukces == 1) break;
-            }
-            if (zn == EOS || zn == SPEC)
-            {
-                zn = GETchar();
-                zn = zn & 0x00ff;
-                if (zn == UP)
-                {
-                    if (lopt > 0)
-                    {
-                        if (opcje[iopt + 1] == '-')
-                        {
-                            nznak++;
-                            if (nznak < opcje[iopt + 2]) goto OP;
-                        } /* OP wydruk opcji */
-                        iopt += 2;
-                        if (iopt >= dlopt) iopt = 0;
-                        nznak = opcje[iopt];
-                        goto OP;
-                    }
-                }
-                if (zn == DOWN)
-                {
-                    if (lopt > 0)
-                    {
-                        znk = nznak - 1;
-                        if (iopt > 1 && opcje[iopt - 1] == '-')
-                        {
-                            if (znk > opcje[iopt - 2])
-                            {
-                                nznak = znk;
-                                goto OP;
-                            }
-                        }
-                        if (opcje[iopt + 1] == '-')
-                        {
-                            if (znk > opcje[iopt])
-                            {
-                                nznak = znk;
-                                goto OP;
-                            }
-                        }
-                        iopt -= 2;
-                        if (iopt < 0) iopt = dlopt - 1;
-                        nznak = opcje[iopt];
-                        goto OP;
-                    }
-                }
-            }
-            else
-            {
-                /* zly klawisz nie zmienia znaku (bylo EOS - Enter zjadal
-                   nastepny klawisz); Enter przyjmuje to, co widac */
-                znk = sprawdz_znak(zn, opcje, dlopt, &sukces, &iopt);
-                if (sukces != 0) nznak = znk;
-            }
-        }
-        while (sukces == 0);
-        term_type(y, xp, &nznak, 1, attr_d);
-        if (objasn != NULL && sukces != 2)
-        {
-            x = xp + 2;
-            for (i = 0; i < liczba_obj; i++)
-            {
-                if (objasn[i][0] == EOS)
-                {
-                    Term_Typef(y, x, " ??? ", size - 1, attr);
-                    k = 5;
-                    break;
-                }
-                if (objasn[i][0] == nznak)
-                {
-                    Term_Typef(y, x, &objasn[i][2], size - 1, attr);
-                    break;
-                }
-            }
+            p.znak = tabl + (*index) * dim;
+            nznak = *p.znak;
         }
     }
-    while (znw != CR);
-    if (*znak == nznak) return 0;
-    if (bez_potwierdzania == 1) znw = 't';
-    else znw = potwierdz_tn(y, xmax + 1, taknie, dltn,
-                            xmax + dltn > X_maxBlank ? X_maxBlank - xmax : dltn,
-                            attrtx);
-    if (znw == 'n')
-    {
-        wpis = 1;
-        nznak = zn;
-        goto WP;
-    }
-    if (znw == Esc) return -x_konc;
-    *znak = zn;
-    return x_konc;
+    return znak_edycja(&p, nznak, sukces, x_konc);
 }
 
 char sprawdz_znak(char zn, char opcje[], int dlopt, char* sukces, int* iopt)
