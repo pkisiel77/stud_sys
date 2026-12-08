@@ -770,29 +770,28 @@ int czytaj_we(char* monit, char* text, int lz0, int liczba_znakow)
     }
     x_pocz = m_wherex();
     term_type(y_akt, x_pocz, text, 0, attryb);
-    if (x_kursor < 0) x_akt = m_wherex(); /*(strlen(monit)+strlen(text)); */
-    else
+    if (x_kursor >= 0)
     {
-        x_akt = x_kursor;
-        lz0 = x_akt - x_pocz;
+        lz0 = x_kursor - x_pocz;
         start = 1;
     }
     x_kursor = -1;
-    if (x_akt > x_maxOkna) x_akt = x_maxOkna;
     if (lz0 >= liczba_znakow) lz0 = liczba_znakow - 1;
     if (HELP == 0) /* && EDIT==1) */
     {
+        /* lz0 = strlen: kursor za spacjami z poczatku (liczby wyrownane do
+           prawej); lz0 - ccx >= 0: bez czytania przed tekstem dla lz0=0 */
         ccx = strlen(text) - 1;
         if (ccx > 0)
         {
-            /* lz0 - ccx >= 0: bez tego czytanie przed tekstem dla lz0=0 */
             while (ccx > 0 && lz0 - ccx >= 0 && text[lz0 - ccx] == ' ') { ccx--; }
-            x_akt -= ccx;
             lz0 -= ccx;
         }
         if (lz0 < 0) lz0 = 0;
     }
-    /*  else {if(HELP!=0) x_akt+=lz0;} */
+    /* kursor na ekranie zawsze na pozycji lz0 w tekscie (issue #128) */
+    x_akt = x_pocz + lz0;
+    if (x_akt > x_maxOkna) x_akt = x_maxOkna;
     cc = 0;
     lz = lz0;
     lzp = 0;
@@ -800,7 +799,7 @@ int czytaj_we(char* monit, char* text, int lz0, int liczba_znakow)
     do
     {
         term_flush();
-        x_cursor = m_wherex();
+        x_cursor = x_akt; /* nie m_wherex(): Home/End/Prawo ruszaja tylko x_akt */
         y_cursor = m_wherey();
         x_cur0 = x_akt0;
         x_curM = x_maxOkna;
@@ -846,7 +845,7 @@ int czytaj_we(char* monit, char* text, int lz0, int liczba_znakow)
             if (nEOS < liczba_znakow)
             {
                 lz--;
-                term_cur(y_akt, x_akt - 1);
+                m_gotoxy(x_akt - 1, y_akt); /* x_akt tez, jak w czytaj_has */
             }
             goto DEL;
         }

@@ -2,15 +2,12 @@
 
 usage: ui_czytaj.py <czytaj_probe> [--pokaz]
 
-Testy charakteryzujace przed refaktoringiem (issue #88): kazdy przypadek
+Testy przed refaktoringiem (issue #88): kazdy przypadek
 uruchamia czytaj_probe z tekstem poczatkowym, wysyla klawisze i porownuje
 pole na ekranie (wiersz 3) oraz wynik (wiersz 6: zwrot, tekst, x_akt,
-y_akt, x_kursor, HELP) z zapisanym zachowaniem. --pokaz wypisuje faktyczne
+y_akt, x_kursor, HELP) z zapisanym zachowaniem. Pole na ekranie musi
+zgadzac sie z tekstem w buforze (issue #128). --pokaz wypisuje faktyczne
 wyniki zamiast sprawdzania.
-
-Utrwalone jest obecne zachowanie, takze bledy ekranu w czytaj_we (Home,
-Prawo, Del, zmiana cyfry: tekst w buforze poprawny, ale znak rysowany na
-starej pozycji) - oznaczone komentarzami; poprawki osobno, po refaktoringu.
 """
 import os
 import shutil
@@ -31,41 +28,36 @@ PRZYPADKI = [
      '   M>abc', 'R=3 T=[abc] X=8 Y=3 K=-1 H=0'),
     ('we Ent bez zmian', ['we', 'abc', '0', '10'], ['ENT'],
      '   M>abc', 'R=-1 T=[abc] X=8 Y=3 K=-1 H=0'),
-    # ekran: lz0=0 + korekta HELP==0 cofa kursor o strlen-1, a lz=0
+    # lz0=0: kursor na poczatku tekstu, x zastepuje/wstawia na pozycji 0
     ('we Esc', ['we', 'abc', '0', '10'], ['x', 'ESC'],
      '   M>abcxabc', 'R=-2 T=[~] X=9 Y=3 K=-1 H=0'),
-    # ekran: Home przesuwa tylko kursor, znak rysowany na starej pozycji (x_cursor=m_wherex())
     ('we wstaw na poczatku', ['we', 'abc', '0', '10'], ['HOME', 'X', 'ENT'],
      '   M>abcXabc', 'R=4 T=[Xabc] X=9 Y=3 K=-1 H=0'),
     ('we lewo+wstaw', ['we', 'abc', '3', '10'], ['LEFT', 'X', 'ENT'],
      '   M>Xabc', 'R=4 T=[Xabc] X=6 Y=3 K=-1 H=0'),
     ('we BS', ['we', 'abcd', '4', '10'], ['END', 'BS', 'BS', 'ENT'],
      '   M>abcd', 'R=2 T=[ab] X=9 Y=3 K=-1 H=0'),
-    # ekran: jak wyzej, Del przepisuje ogon od starej pozycji
     ('we Del', ['we', 'abcd', '0', '10'], ['HOME', 'DEL', 'ENT'],
      '   M>abcdbcd', 'R=3 T=[bcd] X=12 Y=3 K=-1 H=0'),
     ('we End+dopisz', ['we', 'ab', '0', '10'], ['END', 'Z', 'ENT'],
      '   M>abZ', 'R=3 T=[abZ] X=8 Y=3 K=-1 H=0'),
-    # ekran: jak wyzej
     ('we prawo', ['we', 'abcd', '0', '10'], ['HOME', 'RIGHT', 'RIGHT', 'X', 'ENT'],
      '   M>abcdXcd', 'R=5 T=[abXcd] X=10 Y=3 K=-1 H=0'),
     ('we limit', ['we', '', '0', '4'], ['1', '2', '3', '4', '5', '6', 'ENT'],
      '   M>1234', 'R=4 T=[1234] X=9 Y=3 K=-1 H=0'),
-    # ekran: jak wyzej
     ('we nadpisywanie', ['we', 'abcd', '0', '10'], ['INS', 'HOME', 'X', 'Y', 'ENT'],
      '   M>abcdXY', 'R=4 T=[XYcd] X=11 Y=3 K=-1 H=0'),
-    # ekran: jak wyzej
     ('we nadpisywanie INSERT=1', ['we', 'abcd', '0', '10', '0', '0', '1'], ['HOME', 'X', 'ENT'],
      '   M>abcdX', 'R=4 T=[Xbcd] X=10 Y=3 K=-1 H=0'),
     # wstawianie do pelnego pola: bip, znak odrzucony, start=0 -> -1
     ('we pelne pole wstaw', ['we', 'abcd', '0', '4'], ['HOME', 'X', 'ENT'],
      '   M>abcd', 'R=-1 T=[abcd] X=9 Y=3 K=-1 H=0'),
-    # HELP=1: zmiana cyfry konczy wpis z HELP=2; ekran: cyfra na starej pozycji
+    # HELP=1: zmiana cyfry konczy wpis z HELP=2, x_kursor = pozycja kursora
     ('we gora cyfra HELP=1', ['we', '15', '0', '10', '0', '1', '-1'], ['HOME', 'UP'],
      '   M>152', 'R=2 T=[25] X=7 Y=3 K=8 H=2'),
-    # ekran: jak wyzej
     ('we dol cyfra HELP=0', ['we', '15', '0', '10', '0', '0', '-1'], ['HOME', 'DOWN', 'DOWN', 'ENT'],
      '   M>1509', 'R=2 T=[95] X=9 Y=3 K=-1 H=0'),
+    # EDIT=1: Gora/Dol koncza wpis (y_akt -/+ 1), x_kursor dla nastepnego pola
     ('we gora EDIT=1', ['we', 'abc', '0', '10', '1', '0', '-1'], ['UP'],
      '   M>abc', 'R=3 T=[abc] X=8 Y=2 K=8 H=0'),
     ('we dol EDIT=1', ['we', 'abc', '0', '10', '1', '0', '-1'], ['DOWN'],
@@ -74,6 +66,9 @@ PRZYPADKI = [
      '   M>abc', 'R=-2 T=[abc] X=8 Y=3 K=-1 H=0'),
     ('we BS na poczatku', ['we', 'a', '0', '10'], ['HOME', 'BS', 'ENT'],
      '   M>a', 'R=0 T=[] X=6 Y=3 K=-1 H=0'),
+    # lz0 = strlen, HELP=0: kursor na pierwszej cyfrze liczby wyrownanej do prawej
+    ('we liczba z prawej', ['we', '   15', '5', '10'], ['9', 'ENT'],
+     '   M>   15915', 'R=6 T=[   915] X=11 Y=3 K=-1 H=0'),
     # --- czytaj_has: echo '*', bez monitu i tekstu poczatkowego ---
     ('has wpis', ['has', '', '0', '10'], ['s', 't', 'ENT'],
      'M>   **', 'R=2 T=[st] X=7 Y=3 K=-1 H=0'),
