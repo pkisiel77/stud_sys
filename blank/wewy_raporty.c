@@ -15,250 +15,221 @@ int okno_text(signed char wpis, int y, int x0, int size,
                           monit, NULL, help, l_opcji, 0);
 }
 
+/* Pole tekstowe okno_text_menu(): stan wspolny pomocniczych funkcji.
+   monit - bez koncowki " ??..." (w text, monit[pznak] = EOS do konca),
+   format = "%-<size>s" | form = monit z " %s" dla bscanf() | bufor - tekst. */
+struct pole_tekst
+{
+    int y, x0, xmax, size, im, pznak, txl, dltn, dl_monitu;
+    unsigned int attr_d, attr, attrtx;
+    char *string, *monit, *text, *taknie, *format, *form, *bufor;
+};
+
+/* Sprzatanie przed powrotem: bufor formatu, koncowka monitu z powrotem. */
+static int tekst_koniec(struct pole_tekst* p, int ret)
+{
+    Free(p->format);
+    if (p->pznak > 0) p->monit[p->pznak] = ' ';
+    return ret;
+}
+
+/* Koncowka monitu za polem (" ??", albo spacje); zwraca kolumne za nia. */
+static int tekst_ogon(const struct pole_tekst* p, int z_tekstem)
+{
+    int i;
+    for (i = 0; i < p->txl; i++)
+    {
+        if (i + p->xmax + 1 < X_maxBlank)
+            term_type(p->y, p->xmax + 1 + i, z_tekstem ? &p->text[i] : " ", 1, p->attrtx);
+    }
+    return m_wherex();
+}
+
+/* Menu opcji pod polem (wpis 3): wybrana opcja dopisywana do tekstu (do
+   size znakow). skok == 0 - help[0] to tablica napisow (okno_menu),
+   inaczej help[1] - opcje co skok znakow (okno_help). */
+static void tekst_menu(struct pole_tekst* p, void* R, char** help, int l_opcji, int skok,
+                       char blok)
+{
+    int ret, i, j, k, sizh, xmax_h, w_max = l_opcji - 1, xp = p->xmax - p->size;
+    char *buf, *opcja;
+    if (skok == 0)
+    {
+        ret = okno_menu((char**)help[0], l_opcji, 0, p->attrtx, p->attr, p->y + 1, xp,
+                        p->xmax + 1, NULL, 0);
+    }
+    else
+    {
+        /* szerokosc okna z najdluzszego objasnienia (rysowanego na probe) */
+        k = term_save_image(p->y + 1, xp, p->taknie, 0);
+        sizh = MX_MAX - p->xmax + p->size + 1;
+        xmax_h = MX_MAX;
+        buf = (char*)Malloc(sizh * k + 1);
+        if (buf != NULL)
+        {
+            term_save_image(p->y + 1, xp, buf, sizh);
+            xmax_h = 0;
+            for (k = 0; k < w_max; k++)
+            {
+                objasn_grupy(p->y + 1, xp, k, k, k, p->attr, p->attrtx, skok, p->dltn, NULL, help);
+                if (xmax_h < m_wherex()) xmax_h = m_wherex();
+            }
+            term_restore_image(p->y + 1, xp, buf, sizh);
+            Free(buf);
+        }
+        ret = okno_help(p->y + 1, xp, xmax_h, p->attrtx, p->attr, 'g', 0, w_max,
+                        0, w_max, NULL, 0, 0, skok, R, NULL, help, 0, NULL, 0, NULL, NULL, NULL);
+    }
+    if (blok == 1 || ret < 0) return;
+    opcja = skok == 0 ? ((char**)help[0])[ret] : help[1] + ret * skok;
+    for (i = 0, j = strlen(p->string); j < p->size; i++, j++)
+    {
+        p->string[j] = opcja[i];
+        if (opcja[i] == EOS) break;
+    }
+    p->string[p->size] = EOS;
+    Term_Typef(p->y, p->xmax - p->size + 1, p->string, p->size, p->attr_d); /* #142 */
+}
+
+/* Wpis (wpis 1) przez bscanf() w trybie nadpisywania, potwierdzenie <t/n>.
+   Zwraca x_konc, 0 - bez zmiany, -5 - Esc we wpisie. */
+static int tekst_edycja(struct pole_tekst* p, int x_konc)
+{
+    char textn[80];
+    int ret, ins, zn, x_pola = p->xmax - p->size + 1;
+    snprintf(p->form, p->dl_monitu + 3, "%s s", p->monit);
+    p->form[p->dl_monitu] = '%';
+    textn[0] = EOS;
+    for (;;)
+    {
+        ins = INSERT;
+        INSERT = 1;
+        Okno(p->y, p->x0, p->y, p->xmax, p->attr);
+        clr_Okno();
+        ret = bscanf(p->bufor, p->attrtx, p->form, textn);
+        INSERT = ins;
+        if (ret < 0) return -5;
+        if (ret == 0 || strncmp(p->string, textn, p->size + 1) == 0)
+        {
+            strncpy(p->string, textn, p->size + 1);
+            return 0;
+        }
+        Term_Typef(p->y, x_pola, textn, p->size, p->attr);
+        if (bez_potwierdzania == 1) zn = 't';
+        else zn = potwierdz_tn(p->y, p->xmax + 1, p->taknie, p->dltn,
+                               p->xmax + p->dltn > X_maxBlank ? X_maxBlank - p->xmax : p->dltn,
+                               p->attrtx);
+        if (zn == 'n') continue;
+        if (zn == 't')
+        {
+            strncpy(p->string, textn, p->size + 1);
+            wpisano_dana = 1;
+        }
+        /* Esc: wartosc bez zmian - pole tez (#142) */
+        Term_Typef(p->y, x_pola, p->string, p->size, p->attr);
+        return x_konc;
+    }
+}
+
 int okno_text_menu(signed char wpis, int y, int x0, int size,
                    unsigned int attr_d, unsigned int attr,
                    unsigned int attrtx, char* string, char* monit, void* R,
                    char** help, int l_opcji, int skok)
 {
-    int ret, pznak;
-    char *bufor, *format = NULL, text[80], *form = NULL;
-    char textn[80], *taknie = "<t/n>? ";
-    int xmax, xp, ins, i, k, im = 0, x_konc, zn, txl, dltn = 0, dlstr, ms, dl_format;
+    struct pole_tekst p;
+    char text[80];
+    int i, k, ms, dlstr, dl_format, x_konc;
     char blok = 0;
     if (wpis < -2)
     {
         blok = 1;
         wpis = -wpis;
     }
+    memset(&p, 0, sizeof(p));
+    p.y = y;
+    p.attr_d = attr_d;
+    p.attr = attr;
+    p.attrtx = attrtx;
+    p.string = string;
+    p.monit = monit;
+    p.text = text;
+    p.taknie = "<t/n>? ";
     dlstr = string != NULL ? (int)strlen(string) : 0; /* NULL - wydruk " NULL " (#142) */
     if (string != NULL && dlstr > size)
     {
         dlstr = size;
         string[dlstr] = EOS;
     }
-    if (bez_potwierdzania == 0) dltn = strlen(taknie);
-    im = 0;
-    if (monit[0] == '#' || monit[0] == '*' || monit[0] == '+') im = 1;
-    if (monit[1] == '#' || monit[1] == '*' || monit[1] == '+') im = 2;
+    if (bez_potwierdzania == 0) p.dltn = strlen(p.taknie);
+    if (monit[0] == '#' || monit[0] == '*' || monit[0] == '+') p.im = 1;
+    if (monit[1] == '#' || monit[1] == '*' || monit[1] == '+') p.im = 2;
+    /* koncowka " ??..." monitu do text - drukowana za polem */
     ms = strlen(monit);
     text[0] = EOS;
-    pznak = 0;
-    for (i = ms - 2; i >= im; i--)
+    for (i = ms - 2; i >= p.im; i--)
     {
         if (monit[i + 1] == '?' && monit[i] == ' ')
         {
             for (k = i; k <= ms; k++) text[k - i] = monit[k];
-            pznak = i;
+            p.pznak = i;
             monit[i] = EOS;
             break;
         }
     }
-    ms = strlen(monit) - im;
-    xp = x0 + ms;
+    for (p.txl = 0; p.txl < MXR_MAX && text[p.txl] != EOS; p.txl++)
+        ;
+    ms = strlen(monit) - p.im;
     if (size < 1) size = 1;
-    xmax = xp + size - 1;
-    for (txl = 0; txl < MXR_MAX; txl++) { if (text[txl] == EOS) break; }
-    k = xmax + 4;
-    if (wpis != 2) k = xmax + dltn;
-    if (k > X_maxBlank)
+    p.size = size;
+    p.xmax = x0 + ms + size - 1;
+    k = wpis != 2 ? p.xmax + p.dltn : p.xmax + 4;
+    if (k > X_maxBlank) /* nie miesci sie: w blankiecie nic, nizej przesuniete */
     {
-        if (y <= Y_maxBlank && y < MY_MAX)
-        {
-            if (pznak > 0) monit[pznak] = ' ';
-            return 0;
-        }
+        if (y <= Y_maxBlank && y < MY_MAX) return tekst_koniec(&p, 0);
         x0 += (X_maxBlank - k);
         if (x0 < X_L0 && ms >= -x0)
         {
-            monit[ms + im - x0] = EOS;
+            monit[ms + p.im - x0] = EOS;
             x0 = X_L0;
         }
         if (x0 < X_L0 && ms < -x0)
         {
-            monit[im] = EOS;
+            monit[p.im] = EOS;
             x0 = X_L0;
         }
-        xmax = x0 + ms + size - 1;
+        p.xmax = x0 + ms + size - 1;
     }
+    p.x0 = x0;
     if (string == NULL)
     {
-        term_type(y, x0, &monit[im], 0, attrtx);
+        term_type(y, x0, &monit[p.im], 0, attrtx);
         term_type(y, m_wherex(), " NULL ", 0,ATTR_A);
-        if (pznak > 0) monit[pznak] = ' ';
-        return m_wherex();
+        return tekst_koniec(&p, m_wherex());
     }
-    /* format (8) + form: monit z prefiksem i " %s" (ms + 3) + bufor (size + 1);
+    /* format (8) + form: monit z prefiksem i " %s" (+3) + bufor (size + 1);
        bylo xmax - x0 + 14 - o bajt za malo przy prefiksie 2-znakowym (#142) */
-    ms = strlen(monit);
-    dl_format = 8 + ms + 3 + size + 1;
-    format = (char*)Malloc(dl_format * sizeof(char));
-    if (format == NULL)
+    p.dl_monitu = strlen(monit);
+    dl_format = 8 + p.dl_monitu + 3 + size + 1;
+    p.format = (char*)Malloc(dl_format * sizeof(char));
+    if (p.format == NULL) return tekst_koniec(&p, -1);
+    p.form = &p.format[8];
+    p.bufor = &p.form[p.dl_monitu + 3];
+    p.bufor[0] = EOS;
+    snprintf(p.format, 8, "%%-%ds", size);
+    if ((monit[0] != '#' && monit[1] != '#') || wpis == 2)
+        przepisz(p.bufor, string, dlstr + 1);
+    Okno(y, x0, y, p.xmax, attr);
+    if (wpis == 1)
     {
-        if (pznak > 0) monit[pznak] = ' ';
-        return -1;
+        x_konc = tekst_ogon(&p, 1);
+        return tekst_koniec(&p, tekst_edycja(&p, x_konc));
     }
-    form = &format[8];
-    format[7] = EOS;
-    bufor = &form[ms + 3 * sizeof(char)];
-    bufor[0] = EOS;
-    snprintf(format, dl_format, " -%ds", size);
-    format[0] = '%';
-    textn[0] = EOS;
-    if (((monit[0] != '#') && (monit[1] != '#')) || wpis == 2)
-        przepisz(bufor, string, dlstr + 1); /* bylo sprintf(bufor,format,string);*/
-    Okno(y, x0, y, xmax, attr);
-    x_konc = xmax + txl;
-    if (wpis != 1)
-    {
-        term_type(y, x0, &monit[im], 0, attrtx);
-        x_konc = m_wherex();
-        Term_Typef(y, x_konc, bufor, size, attr_d);
-        if (wpis == 0 || wpis == 3)
-        {
-            for (i = 0; i < txl; i++)
-            {
-                if (i + xmax + 1 < X_maxBlank) term_type(y, xmax + 1 + i, &text[i], 1, attrtx);
-            }
-            x_konc = m_wherex();
-        }
-        else
-        {
-            for (i = 0; i < txl; i++)
-            {
-                if (i + xmax + 1 < X_maxBlank) term_type(y, xmax + 1 + i, " ", 1, attrtx);
-            }
-            x_konc = m_wherex();
-        }
-        if (wpis == 3)
-        {
-            if (help == NULL || l_opcji <= 0 || y >= MY_MAX)
-            {
-                wpis = 1;
-                goto D;
-            }
-            if (skok == 0)
-            {
-                ret = okno_menu((char**)help[0], l_opcji, 0, attrtx, attr, y + 1, xmax - size, xmax + 1,
-                                NULL, 0);
-            }
-            else
-            {
-                int w_min, w_max, size_helpu = 0, sizh, k, xmax_h;
-                char *buf = NULL;
-                w_min = 0;
-                w_max = l_opcji - 1;
-                k = term_save_image(y + 1, xmax - size, taknie, 0);
-                sizh = MX_MAX - xmax + size + 1;
-                xmax_h = MX_MAX;
-                buf = (char*)Malloc(sizh * k + 1);
-                w_min = 0;
-                if (buf != NULL)
-                {
-                    term_save_image(y + 1, xmax - size, buf, sizh);
-                    for (k = 0; k < w_max; k++)
-                    {
-                        objasn_grupy(y + 1, xmax - size, k, k, k, attr, attrtx, skok, dltn,NULL, help);
-                        xmax_h = m_wherex();
-                        if (w_min < xmax_h) w_min = xmax_h;
-                    }
-                    xmax_h = w_min;
-                    term_restore_image(y + 1, xmax - size, buf, sizh);
-                    Free(buf);
-                }
-                w_min = 0;
-                size_helpu = 0;
-                sizh = 0;
-                ret = okno_help(y + 1, xmax - size, xmax_h, attrtx, attr, 'g', w_min, w_max,
-                                w_min, w_max, NULL /*&index_helpu*/, size_helpu,
-                                sizh, skok, R, NULL, help, 0, NULL, 0, NULL, NULL, NULL); /* tu powinno byc R */
-            }
-            if (blok == 1) ret = -1;
-            if (ret >= 0)
-            {
-                int j;
-                char *opcja, **tabl_opcji;
-                if (skok == 0)
-                {
-                    tabl_opcji = (char**)help[0];
-                    opcja = tabl_opcji[ret];
-                }
-                else opcja = help[1] + ret * skok;
-                /* opcja dopisywana do tekstu (do size znakow); x_konc bez
-                   zmian (bylo 0, gdy tekst juz pelny) */
-                for (i = 0, j = strlen(string); j < size; i++, j++)
-                {
-                    string[j] = opcja[i];
-                    if (opcja[i] == EOS) break;
-                }
-                string[size] = EOS;
-                /* pole pokazuje nowa wartosc (#142) */
-                Term_Typef(y, xmax - size + 1, string, size, attr_d);
-            }
-            wpis = 1;
-            goto D;
-        }
-    }
-    else /* wpis=1 */
-    {
-        for (i = 0; i < txl; i++)
-        {
-            if (i + xmax + 1 < X_maxBlank) term_type(y, xmax + 1 + i, &text[i], 1, attrtx);
-        }
-        x_konc = m_wherex();
-        /*D:*/
-        snprintf(form, dl_format - 8, "%s s", monit);
-        form[ms] = '%';
-    WPIS:
-        ins = INSERT;
-        INSERT = 1;
-        Okno(y, x0, y, xmax, attr);
-        clr_Okno();
-        ret = bscanf(bufor, attrtx, form, textn);
-        INSERT = ins;
-        if (ret < 0)
-        {
-            Free(format);
-            if (pznak > 0) monit[pznak] = ' ';
-            return -5;
-        }
-        if (ret > 0)
-        {
-            for (i = 0; i <= size; i++)
-            {
-                if (string[i] != textn[i]) break;
-                if (string[i] == 0)
-                {
-                    i = size + 1;
-                    break;
-                }
-            }
-            if (i > size) ret = 0;
-        }
-        if (ret == 0)
-        {
-            strncpy(string, textn, size+1);
-            Free(format);
-            if (pznak > 0) monit[pznak] = ' ';
-            return 0;
-        }
-        Term_Typef(y, xmax - size + 1, textn, size, attr);
-        if (bez_potwierdzania == 1) zn = 't';
-        else zn = potwierdz_tn(y, xmax + 1, taknie, dltn,
-                               xmax + dltn > X_maxBlank ? X_maxBlank - xmax : dltn,
-                               attrtx);
-        if (zn == 'n') goto WPIS;
-        if (zn == 't')
-        {
-            strncpy(string, textn, size+1);
-            Term_Typef(y, xmax - size + 1, string, size, attr);
-            wpisano_dana = 1;
-        }
-        /* Esc: wartosc bez zmian - pole tez (#142) */
-        else Term_Typef(y, xmax - size + 1, string, size, attr);
-    } /* else (wpis==1) */
-D: Free(format);
-    if (pznak != 0) monit[pznak] = ' ';
-    return x_konc;
+    term_type(y, x0, &monit[p.im], 0, attrtx);
+    Term_Typef(y, m_wherex(), p.bufor, size, attr_d);
+    x_konc = tekst_ogon(&p, wpis == 0 || wpis == 3);
+    if (wpis == 3 && help != NULL && l_opcji > 0 && y < MY_MAX)
+        tekst_menu(&p, R, help, l_opcji, skok, blok);
+    return tekst_koniec(&p, x_konc);
 }
 
 
