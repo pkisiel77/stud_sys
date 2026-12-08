@@ -103,6 +103,11 @@ PRZYPADKI = [
      'M>   *', 'R=2 T=[00] X=5 Y=3 K=5 H=2'),
     ('has nadpisz pelne', ['has', '', '0', '3'], ['a', 'b', 'c', 'HOME', 'X', 'END', 'BS', 'ENT'],
      'M>   ***', 'R=2 T=[ab] X=8 Y=3 K=-1 H=0'),
+    # HELP=0, lz0=strlen: kursor na poczatku tresci, za spacjami z poczatku (#143)
+    ('we lz0=strlen tekst', ['we', 'Ala', '3', '10'], ['x', 'ENT'],
+     '   M>xAla', 'R=4 T=[xAla] X=6 Y=3 K=-1 H=0'),
+    ('we lz0=strlen spacje', ['we', '  12', '4', '10'], ['x', 'ENT'],
+     '   M>  x12', 'R=5 T=[  x12] X=8 Y=3 K=-1 H=0'),
 ]
 
 

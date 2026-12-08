@@ -69,17 +69,17 @@ PRZYPADKI = [
      ['2:ImieAla        ??', '20:R=18 S=[Ala] M=[Imie ?? ]']),
     ('t wpis 2', tekst(2), [],
      ['2:ImieAla', '20:R=18 S=[Ala] M=[Imie ?? ]']),
-    # kursor startuje na pozycji 1 tekstu (czytaj_we, HELP=0)
+    # kursor na poczatku tekstu (#143); BS na poczatku nic nie robi
     ('t wpis 1 zmiana', tekst(1), ['EKRAN', 'BS', 'BS', 'BS', 'O', 'l', 'a', 'ENT', 'EKRAN', 't'],
      ['>*2:ImieAla        ??', '>*2:ImieOla       <t/n>?', '2:ImieOla        ??', '20:R=18 S=[Ola] M=[Imie ?? ]']),
     ('t wpis 1 bez zmian', tekst(1), ['ENT'],
      ['2:ImieAla        ??', '20:R=0 S=[Ala] M=[Imie ?? ]']),
     ('t wpis 1 n', tekst(1), ['BS', 'x', 'ENT', 'n', 'BS', 'y', 'ENT', 't'],
-     ['2:Imiey          ??', '20:R=18 S=[y] M=[Imie ?? ]']),
+     ['2:Imieyla        ??', '20:R=18 S=[yla] M=[Imie ?? ]']),
     ('t wpis 1 bez potw', tekst(1, bez=1), ['BS', 'x', 'ENT'],
-     ['2:Imiexa         ??', '20:R=18 S=[xa] M=[Imie ?? ]']),
+     ['2:Imiexla        ??', '20:R=18 S=[xla] M=[Imie ?? ]']),
     ('t wpis 1 Esc', tekst(1), ['x', 'ESC'],
-     ['2:ImieAxa        ??', '20:R=-5 S=[Ala] M=[Imie ?? ]']),
+     ['2:Imiexla        ??', '20:R=-5 S=[Ala] M=[Imie ?? ]']),
     # Esc w <t/n>: wartosc bez zmian i pole tez (#142); zwrot jak po zapisie
     ('t wpis 1 t/n Esc', tekst(1), ['BS', 'x', 'ENT', 'ESC'],
      ['2:ImieAla        ??', '20:R=18 S=[Ala] M=[Imie ?? ]']),
