@@ -48,7 +48,7 @@ TXT = {
 
 
 class Program:
-    def __init__(self, binary, home):
+    def __init__(self, binary, home, args=()):
         self.screen = pyte.Screen(COLS, ROWS)
         self.stream = pyte.ByteStream(self.screen)
         self.pid, self.fd = pty.fork()
@@ -56,7 +56,7 @@ class Program:
             os.chdir(home)
             env = dict(os.environ, HOME=home, TERM="xterm",
                        LINES=str(ROWS), COLUMNS=str(COLS))
-            os.execve(binary, [binary], env)
+            os.execve(binary, [binary, *args], env)
         import fcntl
         import termios
         fcntl.ioctl(self.fd, termios.TIOCSWINSZ,
