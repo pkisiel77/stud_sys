@@ -203,44 +203,78 @@ Dane obowiazkowe (#) z monitem wlasciwym:
                            dwa ostatnie tylko dla specyfikacji %s
 
 */
-int mscanf(char* stos, ...)
-/* f - format konwersji slowa:
-       s  - tylko teksty (slowo[]= adresy kolejnych tekstow)
-			 d  - tylko liczby calkowite   (slowo[]= adresy kolejnych liczb)
-       f,g- tylko liczby rzeczywiste (slowo[]= adresy kolejnych liczb)
-       l  - tylko liczby  (slowo[]= adres testow stanowiacych kolejne liczby
-                                    NULL gdy tekst nie jest liczba
-*/
+/* Wspolny rdzen mscanf() i bscanf(): monit, linia wpisu (czytaj_we),
+   podzial na slowa i zapis danych pod adresy.
+
+   konsola=1 (mscanf): tekst od pustego przy kazdym pytaniu, stary wpis
+   czyszczony, pusty tekst bez # konczy (zwrot 0), komunikat o blednej
+   danej pod polem. konsola=0 (bscanf): tekst wywolujacego (wartosc
+   poczatkowa) zostaje, komunikat w ostatnim wierszu.
+   Zwrot: liczba wczytanych danych, -1 <Esc>. */
+#define SCANF_MAXD 16
+
+/* Adresy danych z listy argumentow: tyle, ile specyfikacji w formacie. */
+static void scanf_adresy(const char* stos, va_list ap, char** adresy)
 {
-    int l_danych, z0, x_pocz, dlm, ponownie = 0;
-    char text[80], *monit, *form, *sl, f, def = 1, nl = 0;
-    char fmt_kopia[256];
-    char** adres_danej;
-    char *forms, *ksl, m0;
-    signed char ff;
-    unsigned int cc;
-    double a;
-    /* Collect variadic args via va_list (ARM64-safe replacement for &stos+1) */
-    char *_va_arr[16];
-    int _va_n = 0;
+    int n = 0;
+    for (; *stos != EOS && n < SCANF_MAXD; stos++)
+        if (*stos == '%' && stos[1] != '%') adresy[n++] = va_arg(ap, char*);
+}
+
+/* Slowo sl pod adres wg specyfikacji f: 1 - zapisane, 0 - bledna dana,
+   -1 - nieznana specyfikacja. */
+static int scanf_dana(char f, char* sl, char* adres)
+{
+    switch (f)
     {
-        va_list _ap;
-        const char *_p;
-        va_start(_ap, stos);
-        for (_p = stos; *_p && _va_n < 16; _p++)
-            if (*_p == '%' && *(_p+1) != '%') _va_n++;
-        for (int _i = 0; _i < _va_n; _i++)
-            _va_arr[_i] = va_arg(_ap, char*);
-        va_end(_ap);
+    case 's':
+        strcpy(adres, sl);
+        return 1;
+    case 'c':
+        adres[0] = sl[0];
+        return 1;
+    case 'd':
+        if (znaki_liczby(sl, 0) != 1) return 0;
+        *(int*)adres = atoi(sl);
+        return 1;
+    case 'e':
+        if (znaki_liczby(sl, 2) != 1) return 0;
+        *(double*)adres = atof(sl);
+        return 1;
+    case 'f':
+    case 'g':
+        if (znaki_liczby(sl, f == 'g' ? 2 : 1) != 1) return 0;
+        *(float*)adres = (float)atof(sl);
+        return 1;
+    default:
+        return -1;
     }
-    /* Format jest chwilowo zmieniany (EOS w miejscu '%'): praca na kopii,
-       bo literal napisu jest tylko do odczytu (issue #85). */
-    if (strlen(stos) >= sizeof(fmt_kopia)) return -1;
-    strcpy(fmt_kopia, stos);
-    stos = fmt_kopia;
-    text[0] = EOS;
-    l_danych = 0;
-    monit = stos;
+}
+
+static void scanf_zla_dana(int konsola, char* sl, char f)
+{
+    yplus();
+    if (konsola) term_printf(y_akt, x_akt0, attryb, L_WEWY_BAD_DATA, sl, f);
+    else komunikat(MY_MAX, X_L0, attryb, L_WEWY_BAD_DATA, sl, f);
+    yplus();
+    x_akt = x_akt0;
+}
+
+/* rozmiar - rozmiar bufora text (0: bez ograniczenia ponad szerokosc okna) */
+static int scanf_rdzen(int konsola, char* text, int rozmiar, unsigned int attr_monit,
+                       char* stos, char** adresy)
+{
+    char fmt[256], monit_buf[256], kopia[256];
+    char *monit, *forms, *form, *ksl, *sl, **adres;
+    char f, ff, def = 1, nl = 0;
+    int x_pocz, dlm, n, l_danych = 0, wynik, ponownie = 0, z_monitem = 1;
+
+    if (strlen(stos) >= sizeof(fmt)) return -1;
+    strcpy(fmt, stos);
+    /* prefiksy: [*][+][#[*][+]] albo [*][+][*]; # - dane obowiazkowe,
+       + - nowa linia po wpisie, * - bez znaczenia */
+    monit = fmt;
+    if (*monit == '*') monit++;
     if (*monit == '+')
     {
         monit++;
@@ -257,495 +291,187 @@ int mscanf(char* stos, ...)
             nl = 1;
         }
     }
-    forms = szukaj(monit, '%');
-    if (forms == NULL)
-    {
-        yplus();
-        x_akt = x_akt0;
-        term_printf(y_akt, x_akt, attryb, "mscanf(%s)", monit);
-        yplus();
-        term_printf(y_akt, x_akt, attryb, L_WEWY_NO_SPEC_QUIT, monit);
-        /* bez specyfikacji nie ma czego czytac (dawniej: inny klawisz niz q
-           i *forms = EOS przy forms == NULL; Get_Char() nie czekal) */
-        czekaj_na_klawisz();
-        yplus();
-        x_akt = x_akt0;
-        return 0;
-    }
-    /*  larg=nargs()-1; */
-    m0 = *monit;
-    *forms = EOS;
-    dlm = strlen(monit);
-    x_pocz = x_akt;
-P:
-    text[0] = EOS;
-    x_akt = x_pocz;
-    if (ponownie)
-    {
-        /* stary wpis nie zostaje na ekranie */
-        m_gotoxy(x_akt, y_akt);
-        Clr_eol();
-    }
-    ponownie = 1;
-    term_cur(y_akt, x_akt);
-    goto D;
-B:
-    x_akt = x_pocz + dlm;
-    term_cur(y_akt, x_akt);
-D:
-    z0 = strlen(text);
-    adres_danej = _va_arr;
-    l_danych = 0; /* ponowne pytanie czyta wszystkie dane od nowa */
-    form = forms;
-    if (*monit == '\n')
-    {
-        yplus();
-        x_akt = x_akt0;
-        monit++;
-    }
-    if (*monit == '\r')
-    {
-        x_akt = x_akt0;
-        monit++;
-    }
-    m0 = *monit;
-    if (czytaj_we(monit, text, z0, x_maxOkna - x_akt0 - strlen(monit)) < -1)
-    {
-        text[0] = EOS;
-        *forms = '%';
-        *monit = m0;
-        return -1;
-    }
-    (*forms) = '%';
-    *monit = m0;
-    ksl = text;
-    if (*ksl == EOS)
-    {
-        if (nl == 1 && *monit != '\n')
-        {
-            yplus();
-            x_akt = x_akt0;
-        }
-        if (def == 1)
-        {
-            *forms = '%';
-            *monit = m0;
-            return 0;
-        }
-        else
-        {
-            *forms = EOS;
-            goto P;
-        }
-    }
-    do
-    {
-        form++;
-        f = *form;
-        f = *form;
-        if (f == 's')
-        {
-            ff = -1;
-            if (ksl == text) sl = ksl;
-            else sl = szukaj_slowa(ksl, ff);
-        }
-        else
-        {
-            ff = 2;
-            sl = szukaj_slowa(ksl, ff);
-        }
-        if (ff >= 0) ksl = szukaj_konca(sl, ff, 0);
-        ff = 1;
-        switch (f)
-        {
-        case 's': strcpy(*adres_danej, sl);   /* jak w bscanf (issue #85) */
-            break;
-        case 'd':
-            if (znaki_liczby(sl, 0) == 1) *((int*)(*adres_danej)) = atoi(sl);
-            else
-            {
-                if (BLAD == 1)
-                {
-                    yplus();
-                    term_printf(y_akt, x_akt0, attryb,
-                                L_WEWY_BAD_DATA, sl, f);
-                    yplus();
-                    x_akt = x_akt0;
-                }
-                else
-                {
-                    bip(1);
-                    monit[0] = EOS;
-                    goto B;
-                }
-                *forms = EOS;
-                goto P;
-            }
-            break;
-        case 'e':
-            if (znaki_liczby(sl, 2) == 1)
-            {
-                a = atof(sl);
-                *((double*)(*adres_danej)) = a;
-            }
-            else
-            {
-                if (BLAD == 1)
-                {
-                    yplus();
-                    term_printf(y_akt, x_akt0, attryb, L_WEWY_BAD_DATA, sl, f);
-                    yplus();
-                    x_akt = x_akt0;
-                }
-                else
-                {
-                    bip(1);
-                    monit[0] = EOS;
-                    goto B;
-                }
-                *forms = EOS;
-                goto P;
-            }
-            break;
-        case 'g': ff = 2; /* fall through */
-        case 'f':
-            if (znaki_liczby(sl, ff) == 1)
-            {
-                a = atof(sl);
-                *((float*)(*adres_danej)) = (float)a;
-            }
-            else
-            {
-                if (BLAD == 1)
-                {
-                    yplus();
-                    term_printf(y_akt, x_akt0, attryb, L_WEWY_BAD_DATA, sl, f);
-                    yplus();
-                    x_akt = x_akt0;
-                }
-                else
-                {
-                    bip(1);
-                    monit[0] = EOS;
-                    goto B;
-                }
-                *forms = EOS;
-                goto P;
-            }
-            break;
-        default:
-            komunikat(MY_MAX, X_L0, attryb, L_WEWY_BAD_SPEC_QUIT, f);
-            cc = Get_Char();
-            f = cc & 0x00FF;
-            if (f == 'q') { return (0); }
-            else
-            {
-                yplus();
-                x_akt = x_akt0;
-            };
-        }
-        adres_danej++;
-        l_danych++;
-        form = szukaj(form, '%');
-        if (ksl == NULL && def == 0 && form != NULL)
-        {
-            if (nl == 1 && *monit != '\n')
-            {
-                yplus();
-                x_akt = x_akt0;
-            }
-            *forms = EOS;
-            goto P;
-        }
-    }
-    while (form != NULL && ksl != NULL);
-    if (nl == 1)
-    {
-        yplus();
-        x_akt = x_akt0;
-    }
-    return l_danych;
-} /*...end mscanf()....*/
-
-/*--------------------------------------------------------------------- */
-int bscanf(char* text, unsigned int attrtx, char* stos, ...)
-/* wyjscie jak w czytaj_we:
-	-2 Esc; -1 Ent; 0 ??; >0 liczba wczytanych znakow
-	----------------------------------------------------------- */
-/* f - format konwersji slowa:
-			 s  - tylko teksty (slowo[]= adresy kolejnych tekstow)
-			 d  - tylko liczby calkowite   (slowo[]= adresy kolejnych liczb)
-			 f,g- tylko liczby rzeczywiste (slowo[]= adresy kolejnych liczb)
-       l  - tylko liczby  (slowo[]= adres testow stanowiacych kolejne liczby
-                                    NULL gdy tekst nie jest liczba
-*/
-{
-    int l_danych, z0, x_pocz, dlm, ret;
-    char *monit, *form, *sl, f, def = 1, nl = 0, ifmon = 1;
-    char fmt_kopia[256], kopia[256];
-    char** adres_danej;
-    char *forms, *ksl, m0;
-    signed char ff;
-    unsigned int cc;
-    double a;
-    /* Collect variadic args via va_list (ARM64-safe replacement for &stos+1) */
-    char *_va_arr[16];
-    int _va_n = 0;
-    {
-        va_list _ap;
-        const char *_p;
-        va_start(_ap, stos);
-        for (_p = stos; *_p && _va_n < 16; _p++)
-            if (*_p == '%' && *(_p+1) != '%') _va_n++;
-        for (int _i = 0; _i < _va_n; _i++)
-            _va_arr[_i] = va_arg(_ap, char*);
-        va_end(_ap);
-    }
-    /* Format jest chwilowo zmieniany (EOS w miejscu '%'): praca na kopii,
-       bo literal napisu jest tylko do odczytu (issue #85). */
-    if (strlen(stos) >= sizeof(fmt_kopia)) return -1;
-    strcpy(fmt_kopia, stos);
-    stos = fmt_kopia;
-    l_danych = 0;
-    z0 = strlen(text);
-    if (z0 > MXR_MAX) text[MXR_MAX] = EOS;
-    monit = stos;
-    if (*monit == '*') monit++;
-    if (*monit == '+')
-    {
-        monit++;
-        nl = 1;
-    }
-    if (*monit == '#')
-    {
-        monit++;
-        def = 0;
-        if (*monit == '+')
-        {
-            monit++;
-            nl = 1;
-        }
-    }
     else if (*monit == '*') monit++;
     forms = szukaj(monit, '%');
     if (forms == NULL)
     {
         yplus();
         x_akt = x_akt0;
-        term_printf(y_akt, x_akt, attryb, "bscanf(%s)", monit);
+        term_printf(y_akt, x_akt, attryb, konsola ? "mscanf(%s)" : "bscanf(%s)", monit);
         yplus();
         term_printf(y_akt, x_akt, attryb, L_WEWY_NO_SPEC_QUIT, monit);
-        /* jak w mscanf */
-        czekaj_na_klawisz();
+        czekaj_na_klawisz(); /* bez specyfikacji nie ma czego czytac */
         yplus();
         x_akt = x_akt0;
         return 0;
     }
-    /*  larg=nargs()-1; */
-    m0 = *monit;
-    *forms = EOS;
-    dlm = strlen(monit);
+    /* monit: tekst przed pierwsza specyfikacja */
+    dlm = (int)(forms - monit);
+    memcpy(monit_buf, monit, (size_t)dlm);
+    monit_buf[dlm] = EOS;
+    monit = monit_buf;
+
     x_pocz = x_akt;
-P:
-    x_akt = x_pocz;
-    term_cur(y_akt, x_akt);
-    ifmon = 1;
-    goto D;
-B:
-    x_akt = x_pocz + dlm;
-    term_cur(y_akt, x_akt);
-    ifmon = 0;
-D:
-    z0 = strlen(text);
-    adres_danej = _va_arr;
-    l_danych = 0; /* ponowne pytanie czyta wszystkie dane od nowa */
-    form = forms;
-    if (ifmon == 1)
+    for (;;)
     {
-        if (*monit == '\n')
+        /* pytanie (z monitem) albo poprawa po blednej danej (BLAD=0) */
+        if (z_monitem)
         {
-            yplus();
-            x_akt = x_akt0;
-            monit++;
-            dlm--;
-        }
-        if (*monit == '\r')
-        {
-            x_akt = x_akt0;
-            monit++;
-            dlm--;
-        }
-        term_type(y_akt, x_akt, monit, 0, attrtx);
-        x_akt = m_wherex(); /*+=strlen(monit); m_gotoxy(x_akt,y_akt); */
-    }
-    /*  m0=*monit; *monit=EOS; */
-    ret = czytaj_we("", text, z0, x_maxOkna - x_akt + 2);
-    *monit = m0;
-    if (ret < -1)
-    {
-        text[0] = EOS;
-        *forms = '%';
-        return -1;
-    }
-    (*forms) = '%';
-    /* szukaj_konca() wstawia EOS miedzy slowa: dzielimy kopie, tekst
-       wywolujacego zostaje caly */
-    snprintf(kopia, sizeof(kopia), "%s", text);
-    ksl = kopia;
-    if (*ksl == EOS/* || ret==-1*/)
-    {
-        if (nl == 1 && *monit != '\n')
-        {
-            yplus();
-            x_akt = x_akt0;
-        }
-        if (def == 1)
-        {
-            *forms = '%';
-            *monit = m0;
-        }
-        else
-        {
-            *forms = EOS;
-            goto P;
-        }
-    }
-    do
-    {
-        form++;
-        f = *form;
-        f = *form;
-        if (f == 's')
-        {
-            ff = -1;
-            if (ksl == kopia) sl = ksl;
-            else sl = szukaj_slowa(ksl, ff);
-        }
-        else
-        {
-            ff = 2;
-            sl = szukaj_slowa(ksl, ff);
-        }
-        if (ff >= 0) ksl = szukaj_konca(sl, ff, 0); /* raz: drugi raz dawal NULL */
-        ff = 1;
-        switch (f)
-        {
-        case 's': strcpy(*adres_danej, sl);
-            break;
-        case 'c': *adres_danej[0] = sl[0];
-            break;
-        case 'd':
-            if (znaki_liczby(sl, 0) == 1) *((int*)(*adres_danej)) = atoi(sl);
-            else
+            x_akt = x_pocz;
+            if (konsola)
             {
-                if (BLAD == 1)
+                text[0] = EOS;
+                if (ponownie)
                 {
-                    yplus();
-                    komunikat(MY_MAX, X_L0, attryb,
-                              L_WEWY_BAD_DATA, sl, f);
-                    yplus();
-                    x_akt = x_akt0;
+                    m_gotoxy(x_akt, y_akt); /* stary wpis nie zostaje */
+                    Clr_eol();
                 }
-                else
-                {
-                    bip(1);
-                    monit[0] = EOS;
-                    goto B;
-                }
-                *forms = EOS;
-                /*            if(nl==1 && *monit !='\n') {yplus(); x_akt=x_akt0;}
-                                        else akt=x_akt0; */
-                goto P;
             }
-            break;
-        case 'e':
-            if (znaki_liczby(sl, 2) == 1)
-            {
-                a = atof(sl);
-                *((double*)(*adres_danej)) = a;
-            }
-            else
-            {
-                if (BLAD == 1)
-                {
-                    yplus();
-                    komunikat(MY_MAX, X_L0, attryb, L_WEWY_BAD_DATA, sl, f);
-                }
-                else
-                {
-                    bip(1);
-                    monit[0] = EOS;
-                    goto B;
-                }
-                *forms = EOS;
-                /* else x_akt=x_akt0; */
-                goto P;
-            }
-            break;
-        case 'g': ff = 2; /* fall through */
-        case 'f':
-            if (znaki_liczby(sl, ff) == 1)
-            {
-                a = atof(sl);
-                *((float*)(*adres_danej)) = (float)a;
-            }
-            else
-            {
-                if (BLAD == 1)
-                {
-                    yplus();
-                    term_printf(y_akt, x_akt0, attryb, L_WEWY_BAD_DATA, sl, f);
-                    yplus();
-                    x_akt = x_akt0;
-                }
-                else
-                {
-                    bip(1);
-                    monit[0] = EOS;
-                    goto B;
-                }
-                *forms = EOS;
-                goto P;
-            }
-            break;
-        default:
-            komunikat(MY_MAX, X_L0, attryb, L_WEWY_BAD_SPEC_QUIT, f);
-            cc = Get_Char();
-            f = cc & 0x00FF;
-            if (f == 'q')
-            {
-                clear_cur(EOS);
-                return (0);
-            }
-            else
+        }
+        else x_akt = x_pocz + dlm;
+        ponownie = 1;
+        term_cur(y_akt, x_akt);
+        if (z_monitem)
+        {
+            if (*monit == '\n')
             {
                 yplus();
                 x_akt = x_akt0;
-            };
+                monit++;
+                dlm--;
+            }
+            if (*monit == '\r')
+            {
+                x_akt = x_akt0;
+                monit++;
+                dlm--;
+            }
+            term_type(y_akt, x_akt, monit, 0, attr_monit);
+            x_akt = m_wherex();
         }
-        adres_danej++;
-        l_danych++;
-        form = szukaj(form, '%');
-        if (ksl == NULL && def == 0 && form != NULL)
+        n = x_maxOkna - x_akt + 2;
+        if (rozmiar > 0 && n > rozmiar - 1) n = rozmiar - 1;
+        if (czytaj_we("", text, strlen(text), n) < -1)
+        {
+            text[0] = EOS;
+            return -1;
+        }
+        /* szukaj_konca() wstawia EOS miedzy slowa: dzielimy kopie */
+        snprintf(kopia, sizeof(kopia), "%s", text);
+        ksl = kopia;
+        if (*ksl == EOS)
         {
             if (nl == 1 && *monit != '\n')
             {
                 yplus();
                 x_akt = x_akt0;
             }
-            *forms = EOS;
-            goto P;
+            if (def == 0)
+            {
+                z_monitem = 1;
+                continue;
+            }
+            if (konsola) return 0;
         }
+
+        /* wynik: 1 - koniec, 0 - pytanie od nowa, -1 - poprawa bez monitu */
+        wynik = 1;
+        l_danych = 0;
+        adres = adresy;
+        form = forms;
+        do
+        {
+            form++;
+            f = *form;
+            if (f == 's')
+            {
+                ff = -1;
+                sl = ksl == kopia ? ksl : szukaj_slowa(ksl, ff); /* pierwsze %s: caly tekst */
+            }
+            else
+            {
+                ff = 2;
+                sl = szukaj_slowa(ksl, ff);
+            }
+            if (ff >= 0) ksl = szukaj_konca(sl, ff, 0);
+            switch (scanf_dana(f, sl, *adres))
+            {
+            case 0:
+                if (BLAD == 1)
+                {
+                    scanf_zla_dana(konsola, sl, f);
+                    wynik = 0;
+                }
+                else
+                {
+                    bip(1);
+                    wynik = -1;
+                }
+                break;
+            case -1:
+                komunikat(MY_MAX, X_L0, attryb, L_WEWY_BAD_SPEC_QUIT, f);
+                if (czekaj_na_klawisz() == 'q') return 0;
+                yplus();
+                x_akt = x_akt0;
+                break;
+            default:
+                break;
+            }
+            if (wynik != 1) break;
+            adres++;
+            l_danych++;
+            form = szukaj(form, '%');
+            if (ksl == NULL && def == 0 && form != NULL)
+            {
+                /* za malo danych obowiazkowych */
+                if (nl == 1 && *monit != '\n')
+                {
+                    yplus();
+                    x_akt = x_akt0;
+                }
+                wynik = 0;
+                break;
+            }
+        }
+        while (form != NULL && ksl != NULL);
+        if (wynik == 1) break;
+        z_monitem = wynik == 0;
     }
-    while (form != NULL && ksl != NULL);
     if (nl == 1)
     {
         yplus();
         x_akt = x_akt0;
     }
-    if (ret < -1) return 0;
     return l_danych;
+}
+
+int mscanf(char* stos, ...)
+{
+    char* adresy[SCANF_MAXD];
+    char text[256];
+    va_list ap;
+    va_start(ap, stos);
+    scanf_adresy(stos, ap, adresy);
+    va_end(ap);
+    text[0] = EOS;
+    return scanf_rdzen(1, text, sizeof(text), attryb, stos, adresy);
 } /*...end mscanf()....*/
+
+/*--------------------------------------------------------------------- */
+/* BSCANF(text, attrtx, stos, ...) - jak mscanf, ale wpis zaczyna sie od
+   tekstu text (wartosc poczatkowa, po wpisie - tekst wpisany), monit
+   w kolorze attrtx, komunikat o blednej danej w ostatnim wierszu.
+   Zwrot: liczba wczytanych danych, -1 <Esc>. */
+int bscanf(char* text, unsigned int attrtx, char* stos, ...)
+{
+    char* adresy[SCANF_MAXD];
+    va_list ap;
+    va_start(ap, stos);
+    scanf_adresy(stos, ap, adresy);
+    va_end(ap);
+    if ((int)strlen(text) > MXR_MAX) text[MXR_MAX] = EOS;
+    return scanf_rdzen(0, text, 0, attrtx, stos, adresy);
+} /*...end bscanf()....*/
 /* ---------------------------------------------------------------------- */
 char* szukaj(char* text, char znak)
 {
