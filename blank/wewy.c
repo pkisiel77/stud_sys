@@ -978,96 +978,101 @@ int Term_Typef(int y, int x, char* text, int lenth, unsigned int attr)
 }
 
 /************************************************************************/
-int okno_menu(char* opcje[], int kmax, int opcja0,
-              unsigned int attr, unsigned int attr_o,
-              int Yp, int Xp, int Xm, char* tytul, char ramka)
+/* Okno menu: ramka Yp..Ym x Xp..Xm, wiersze opcji yp..ym od xp do xm,
+   tx_size - szerokosc zapamietywanego tla. */
+struct menu_okno
 {
-    unsigned int att;
-    int k_inv, i, y, dl_tyt, l_linii, k, tx_size, ret, ip, k_ost;
-    int xp, xm, yp, ym, Ym, y_kur = 0, x_kur = 0, n, ik, x, ip_old;
-    char **buf, *text, *koniec = "<Esc>", jest;
+    int Yp, Xp, Ym, Xm, yp, xp, ym, xm, tx_size;
+};
+
+/* Polozenie i rozmiar okna menu z opcji, tytulu i ramki; okno przesuwane
+   w lewo, gdy nie miesci sie do MXR_MAX, i obcinane w dol do MYR_MAX. */
+static void menu_geometria(struct menu_okno* g, char* opcje[], int kmax, int Yp, int Xp,
+                           int Xm, int dl_tyt, char ramka, const char* koniec)
+{
+    int i, k;
     if (Xp < X_L0) Xp = X_L0;
     if (Xm > MXR_MAX) Xm = MXR_MAX;
     if (Yp < Y_G0) Yp = Y_G0;
-    tx_size = Xm - Xp;
-    dl_tyt = 0;
-    if (tytul != NULL) dl_tyt = strlen(tytul);
-    if (tx_size < dl_tyt)
+    g->tx_size = Xm - Xp;
+    if (g->tx_size < dl_tyt) /* szerokosc z najdluzszej opcji */
     {
         for (i = 0; i < kmax; i++)
         {
-            y = strlen(opcje[i]);
-            if (y > tx_size) tx_size = y;
+            k = strlen(opcje[i]);
+            if (k > g->tx_size) g->tx_size = k;
         }
         k = strlen(koniec);
-        if (tx_size < k) tx_size = k;
-        if (tx_size < dl_tyt) tx_size = dl_tyt;
-        tx_size += 2;
-        if (ramka > 0) tx_size += 2;
-        if (tx_size > MXR_MAX)
+        if (g->tx_size < k) g->tx_size = k;
+        if (g->tx_size < dl_tyt) g->tx_size = dl_tyt;
+        g->tx_size += 2;
+        if (ramka > 0) g->tx_size += 2;
+        if (g->tx_size > MXR_MAX)
         {
             komun_text(MY_MAX, X_L0, L_WEWY_MENU_OPT_TOO_LONG, 0,ATTR_A);
             czekaj_na_klawisz();
         }
-        Xm = Xp + tx_size - 1;
+        Xm = Xp + g->tx_size - 1;
     }
     if (Xm > MXR_MAX)
     {
-        i = Xm - MXR_MAX;
-        Xp -= i;
+        Xp -= Xm - MXR_MAX;
         Xm = MXR_MAX;
         if (Xp < X_L0)
         {
-            tx_size -= Xp;
+            g->tx_size -= Xp;
             Xm -= Xp;
             Xp = X_L0;
         }
     }
-    xp = Xp;
-    yp = Yp;
-    xm = Xm;
+    g->Xp = Xp;
+    g->Xm = Xm;
+    g->Yp = Yp;
+    g->xp = Xp;
+    g->xm = Xm;
+    g->yp = Yp;
     if (ramka > 0)
     {
-        xp++;
-        xm--;
+        g->xp++;
+        g->xm--;
     }
-    Ym = Yp + kmax;
-    ym = Ym;
-    if (dl_tyt > 0)
+    g->Ym = Yp + kmax;
+    g->ym = g->Ym;
+    if (dl_tyt > 0) /* tytul w pierwszym wierszu */
     {
-        Ym++;
-        yp++;
-        ym++;
+        g->Ym++;
+        g->yp++;
+        g->ym++;
     }
-    if (ramka > 0 && dl_tyt > 0) Ym++;
+    if (ramka > 0 && dl_tyt > 0) g->Ym++;
     if (dl_tyt == 0 && ramka > 0)
     {
-        yp++;
-        ym++;
-        Ym += 2;
+        g->yp++;
+        g->ym++;
+        g->Ym += 2;
     }
-    if (Ym > MYR_MAX)
+    if (g->Ym > MYR_MAX)
     {
-        Ym = MYR_MAX;
-        ym = MYR_MAX;
-        if (ramka > 0) ym = MYR_MAX - 1;
+        g->Ym = MYR_MAX;
+        g->ym = MYR_MAX;
+        if (ramka > 0) g->ym = MYR_MAX - 1;
     }
-    l_linii = Ym - Yp + 1;
-    blok_anim->xp = Xp;
-    blok_anim->yp = Yp;
-    blok_anim->xm = Xm;
-    blok_anim->ym = Ym;
-    buf = Malloc(l_linii * sizeof(char**));
+}
+
+/* Zapis tla wierszy Yp..Ym od kolumny Xp (tx_size znakow); NULL - brak
+   pamieci (z komunikatem). */
+static char** tlo_zapisz(int Yp, int Ym, int Xp, int tx_size)
+{
+    char** buf;
+    int y, n, k;
+    buf = Malloc((Ym - Yp + 1) * sizeof(char*));
     if (buf == NULL)
     {
         komun_text(MY_MAX, 1, L_WEWY_NO_MEM_MENU, 0,ATTR_A);
         czekaj_na_klawisz();
-        return -1;
+        return NULL;
     }
-    attr = attr & (~TERM_FLUSH);
-    attr_o = attr_o & (~TERM_FLUSH);
-    tx_size++;
-    k = term_save_image(yp, xp, "a", 0);
+    k = term_save_image(Yp, Xp, "a", 0);
     for (y = Yp; y <= Ym; y++)
     {
         n = y - Yp;
@@ -1075,138 +1080,137 @@ int okno_menu(char* opcje[], int kmax, int opcja0,
         if (buf[n] == NULL)
         {
             komun_text(MY_MAX, 1, L_WEWY_NO_MEM_MENU, 0,ATTR_A);
-            for (k = 0; k < n; k++)
-            {
-                Free(buf[k]);
-            }
+            while (n > 0) Free(buf[--n]);
             Free(buf);
             czekaj_na_klawisz();
-            return -1;
+            return NULL;
         }
         term_save_image(y, Xp, buf[n], tx_size);
     }
-    /*fprintf(mystderr,"\nokno_menu(przed Okno): Yp,Xp,Ym,Xm=%d %d %d %d; x_maxOkna=%d y_maxOkna=%d; X_L0,Y_G0,MXR_MAX,MY_MAX=%d %d %d %d",Yp,Xp,Ym,Xm,x_maxOkna,y_maxOkna,X_L0,Y_G0,MXR_MAX,MY_MAX); */
-    Okno(Yp, Xp, Ym, Xm, attr);
-    if (ramka == 1) maluj_ramke(Yp, Xp, Ym, Xm, attr);
-    if (dl_tyt > 0)
-    {
-        i = xp + (xm - xp + 1 - dl_tyt) / 2;
-        term_type(Yp, i, tytul, 0, attr);
-    }
-    if (opcja0 < 0) opcja0 = 0;
-    if (kmax > 0) opcja0 = opcja0 % kmax;
-    else opcja0 = 0;
-    ip = 0;
-    k_inv = opcja0;
-    l_linii = ym - yp;
-    ip_old = -1;
-    jest = 0;
-    k_ost = k_inv;
-    ik = ip + l_linii;
-    if (k_inv > ik) ip += (k_inv - ik);
-    do
-    {
-        ik = ip + l_linii;
-        y = yp;
-        for (i = ip; (i <= ik) || (jest != 0); i++, y++)
-        {
-            if (ip == ip_old)
-            {
-                switch (jest)
-                {
-                case 0: i = k_ost;
-                    y = yp + i - ip;
-                    jest = 1;
-                    break;
-                case 1: i = k_inv;
-                    y = yp + i - ip;
-                    jest = 2;
-                    break;
-                case 2: jest = 0;
-                    goto W;
-                }
-            }
-            att = attr;
-            if (i == k_inv)
-            {
-                att = attr_o;
-                x_kur = xp + 2;
-                y_kur = y;
-            }
-            if (i < kmax) text = opcje[i];
-            else text = koniec;
-            /* opcja obcinana dlugoscia wydruku - bez pisania w napisie
-               wywolujacego (moze byc staly, #142) */
-            k = strlen(text);
-            if (k > xm - xp - 1) k = xm - xp - 1;
-            term_type(y, xp, " ", 1, att);
-            if (k > 0) term_type(y, xp + 1, text, k, att);
-            for (x = m_wherex(); x <= xm; x++) term_type(y, x, " ", 1, att);
-        }
-        /* fprintf(mystderr," y_cur=%d x_cur=%d k_inv=%d",y_kur,x_kur,k_inv); */
-    W:
-        do
-        P:
-            {
-                term_cur(y_kur, x_kur);
-                k_ost = k_inv;
-                term_flush();
+    return buf;
+}
 
-                ret = GET_char();
-                ret = ret & 0x00ff;
-
-                switch (ret)
-                {
-                case NLCR: ret = CR/*Get_Char()*/; /* fall through */
-                case CR: if (k_inv == kmax) ret = Esc;
-                    goto D;
-                case Esc: ret = Esc;
-                    goto D;
-                case BS: k_inv--; /*if(k_inv<0) k_inv=0;*/
-                    break;
-                case SPEC:
-                    ret = GETchar();
-                    ret = ret & 0x00ff; /*  printf(" drugi=%d",ret); */
-                    switch (ret)
-                    {
-                    case Home: k_inv = 0;
-                        break;
-                    case End: k_inv = kmax;
-                        break;
-                    case PgUp: k_inv -= 5;
-                        break;
-                    case PgDn: k_inv += 5;
-                        break;
-                    case LEFT:
-                    case UP: k_inv--;
-                        break;
-                    case FFR:
-                    case DOWN: k_inv++;
-                        break;
-                    default: goto P;
-                    }
-                    break;
-                default: goto P;
-                }
-                if (k_inv < 0) k_inv = 0;
-                if (k_inv > kmax) k_inv = kmax;
-                if (k_inv < ip) ip = k_inv;
-                if (k_inv > ik) ip += (k_inv - ik);
-            }while (k_inv == k_ost);
-    D:
-        continue;
-    }
-    while (ret != Esc && ret != CR);
-    if (ret == Esc) k_inv = -1;
+static void tlo_przywroc(char** buf, int Yp, int Ym, int Xp, int tx_size)
+{
+    int y;
     for (y = Yp; y <= Ym; y++)
     {
-        n = y - Yp;
-        term_restore_image(y, Xp, buf[n], tx_size);
-        Free(buf[n]);
+        term_restore_image(y, Xp, buf[y - Yp], tx_size);
+        Free(buf[y - Yp]);
     }
     Free(buf);
+}
+
+/* Wiersze opcji od ip (ostatnia pozycja kmax - koniec), k_inv w attr_o;
+   zwraca wiersz wybranej pozycji. */
+static int menu_rysuj(const struct menu_okno* g, char* opcje[], int kmax, const char* koniec,
+                      int ip, int k_inv, unsigned int attr, unsigned int attr_o)
+{
+    int i, y, x, k, y_kur = g->yp;
+    unsigned int att;
+    const char* text;
+    for (i = ip, y = g->yp; i <= ip + g->ym - g->yp; i++, y++)
+    {
+        att = attr;
+        if (i == k_inv)
+        {
+            att = attr_o;
+            y_kur = y;
+        }
+        text = i < kmax ? opcje[i] : koniec;
+        /* obcinany wydruk - bez pisania w napisie wywolujacego (#142) */
+        k = strlen(text);
+        if (k > g->xm - g->xp - 1) k = g->xm - g->xp - 1;
+        term_type(y, g->xp, " ", 1, att);
+        if (k > 0) term_type(y, g->xp + 1, (char*)text, k, att);
+        for (x = m_wherex(); x <= g->xm; x++) term_type(y, x, " ", 1, att);
+    }
+    return y_kur;
+}
+
+/* Klawisz menu: zmienia *k (strzalki, Home/End, PgUp/PgDn, BS) w 0..kmax;
+   1 - wybor (Enter), -1 - Esc albo Enter na pozycji kmax, 0 - dalej. */
+static int menu_klawisz(int* k, int kmax)
+{
+    switch (GET_char() & 0x00ff)
+    {
+    case NLCR:
+    case CR: return *k == kmax ? -1 : 1;
+    case Esc: return -1;
+    case BS: (*k)--;
+        break;
+    case SPEC:
+        switch (GETchar() & 0x00ff)
+        {
+        case Home: *k = 0;
+            break;
+        case End: *k = kmax;
+            break;
+        case PgUp: *k -= 5;
+            break;
+        case PgDn: *k += 5;
+            break;
+        case LEFT:
+        case UP: (*k)--;
+            break;
+        case FFR:
+        case DOWN: (*k)++;
+            break;
+        default: break;
+        }
+        break;
+    default: break;
+    }
+    if (*k < 0) *k = 0;
+    if (*k > kmax) *k = kmax;
+    return 0;
+}
+
+int okno_menu(char* opcje[], int kmax, int opcja0,
+              unsigned int attr, unsigned int attr_o,
+              int Yp, int Xp, int Xm, char* tytul, char ramka)
+{
+    struct menu_okno g;
+    char **buf, *koniec = "<Esc>";
+    int k_inv, k_ost, ip, l_linii, dl_tyt, y_kur, ret;
+    dl_tyt = tytul != NULL ? (int)strlen(tytul) : 0;
+    menu_geometria(&g, opcje, kmax, Yp, Xp, Xm, dl_tyt, ramka, koniec);
+    blok_anim->xp = g.Xp;
+    blok_anim->yp = g.Yp;
+    blok_anim->xm = g.Xm;
+    blok_anim->ym = g.Ym;
+    g.tx_size++;
+    buf = tlo_zapisz(g.Yp, g.Ym, g.Xp, g.tx_size);
+    if (buf == NULL) return -1;
+    attr = attr & (~TERM_FLUSH);
+    attr_o = attr_o & (~TERM_FLUSH);
+    Okno(g.Yp, g.Xp, g.Ym, g.Xm, attr);
+    if (ramka == 1) maluj_ramke(g.Yp, g.Xp, g.Ym, g.Xm, attr);
+    if (dl_tyt > 0) term_type(g.Yp, g.xp + (g.xm - g.xp + 1 - dl_tyt) / 2, tytul, 0, attr);
+    if (opcja0 < 0) opcja0 = 0;
+    k_inv = kmax > 0 ? opcja0 % kmax : 0;
+    l_linii = g.ym - g.yp; /* ostatni widoczny: ip + l_linii */
+    ip = 0;
+    if (k_inv > l_linii) ip = k_inv - l_linii;
+    for (;;)
+    {
+        y_kur = menu_rysuj(&g, opcje, kmax, koniec, ip, k_inv, attr, attr_o);
+        do
+        {
+            term_cur(y_kur, g.xp + 2);
+            term_flush();
+            k_ost = k_inv;
+            ret = menu_klawisz(&k_inv, kmax);
+        }
+        while (ret == 0 && k_inv == k_ost);
+        if (ret != 0) break;
+        if (k_inv < ip) ip = k_inv;
+        if (k_inv > ip + l_linii) ip = k_inv - l_linii;
+    }
+    if (ret < 0) k_inv = -1;
+    tlo_przywroc(buf, g.Yp, g.Ym, g.Xp, g.tx_size);
     blok_anim->ym = -1;
-    return (k_inv);
+    return k_inv;
 }
 
 /* ===================================================================== */
