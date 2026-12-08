@@ -86,6 +86,13 @@ PRZYPADKI = [
     ('z lista opcji', pole(1, opcje='a,b,x-z', znak='b', obj=['a A', 'b B', 'x X', 'y Y', 'z Z']),
      ['UP', 'UP', 'ENT', 't'],
      ['2:Kod [a,b,x-z]y Y     ??', '20:R=24 T=[y] I=0']),
+    # znak bez objasnienia po zmianie: " ??? " zamiast starego objasnienia
+    ('z zmiana bez objasnienia', pole(1, opcje='a,b,x-z', znak='b', obj=['a A', 'b B']),
+     ['x', 'ENT', 't'],
+     ['2:Kod [a,b,x-z]x  ???  ??', '20:R=24 T=[x] I=0']),
+    # indeks spoza zakresu: poprawiony przez formaty_tabl() - pole pokazuje ten element
+    ('Z indeks poza zakresem', tabl(1, index='7'), ['ESC'],
+     ['2:Kody [0-3]  k[3]=3 trzy', '20:R=-25 T=[0123] I=3']),
     # Esc przy znaku spoza opcji (lub '#'): wartosc zmieniana na '?'
     ('z spoza opcji Esc', pole(1, znak='7'), ['ESC'],
      ['2:Kod [0-4]7  ???   !?', '20:R=-21 T=[?] I=0']),
