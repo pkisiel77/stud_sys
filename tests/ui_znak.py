@@ -140,6 +140,8 @@ def uruchom(binary, args, klawisze):
             prog.pump(0.1)
         if "KONIEC" not in prog.text():
             fail(f"{args} {klawisze}: okno_tabl_znak nie wrocilo", prog)
+        # ncurses moze wyslac wiersz 0 przed reszta odswiezenia - doczytaj
+        prog.pump(0.5)
         wynik = migawki + ekran(prog)
         prog.type("q")
         status = prog.wait_exit()
