@@ -273,6 +273,18 @@ if(BUILD_TESTING)
                      COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tests/ui_klawisz.py"
                              $<TARGET_FILE:klawisz_probe>)
             set_tests_properties(ui_klawisz PROPERTIES TIMEOUT 60)
+
+            # pasek pomocy silnika formularzy: strzalki po 1 komorce (issue #83)
+            add_executable(pomoc_probe
+                tests/pomoc_probe.c
+                $<TARGET_OBJECTS:studsys_common>
+                $<TARGET_OBJECTS:studsys_test_core>
+            )
+            target_link_libraries(pomoc_probe PRIVATE studsys_build_options)
+            add_test(NAME ui_pomoc
+                     COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tests/ui_pomoc.py"
+                             $<TARGET_FILE:pomoc_probe>)
+            set_tests_properties(ui_pomoc PROPERTIES TIMEOUT 60)
         elseif(STUDSYS_UI_TESTS STREQUAL "ON")
             message(FATAL_ERROR "STUDSYS_UI_TESTS=ON requires Python 3 with pyte (pip install pyte)")
         else()
