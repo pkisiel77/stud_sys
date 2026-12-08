@@ -252,17 +252,18 @@ static void znak_xy(int y, int x, const wchar_t *u, chtype acs);
 /* Tekst z term_type(). Bajty 24-27 to strzalki z DOS (gora, dol, prawo,
    lewo) - wypisywane jako jedna komorka (Unicode albo ACS), zeby pozycja
    kursora (xg_akt) zgadzala sie z tym, co widac; ncurses pokazalby je
-   jako ^X ^Y ^Z ^[ po 2 komorki. */
+   jako ^X ^Y ^Z ^[ po 2 komorki. Jak "%.*s": najwyzej len bajtow,
+   koniec na EOS (lenth w term_type bywa wieksze niz tekst). */
 static void wypisz_tekst(int y, int x, const char *text, int len)
 {
     int i = 0, start;
 
-    while (i < len)
+    while (i < len && text[i] != EOS)
     {
         start = i;
-        while (i < len && (text[i] < 24 || text[i] > 27)) i++;
+        while (i < len && text[i] != EOS && (text[i] < 24 || text[i] > 27)) i++;
         if (i > start) mvaddnstr(y, x + start, text + start, i - start);
-        if (i == len) break;
+        if (i == len || text[i] == EOS) break;
         switch (text[i])
         {
         case 24: znak_xy(y, x + i, L"\u2191", ACS_UARROW); break;
