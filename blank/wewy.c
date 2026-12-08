@@ -785,7 +785,8 @@ int czytaj_we(char* monit, char* text, int lz0, int liczba_znakow)
         ccx = strlen(text) - 1;
         if (ccx > 0)
         {
-            while (ccx > 0 && (text[lz0 - ccx] == ' ')) { ccx--; }
+            /* lz0 - ccx >= 0: bez tego czytanie przed tekstem dla lz0=0 */
+            while (ccx > 0 && lz0 - ccx >= 0 && text[lz0 - ccx] == ' ') { ccx--; }
             x_akt -= ccx;
             lz0 -= ccx;
         }
