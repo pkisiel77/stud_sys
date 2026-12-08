@@ -246,6 +246,34 @@ void term_fill(int attr)
     refresh();
 }
 
+/* Jeden znak semigraficzny w biezacym kolorze. */
+static void znak_xy(int y, int x, const wchar_t *u, chtype acs);
+
+/* Tekst z term_type(). Bajty 24-27 to strzalki z DOS (gora, dol, prawo,
+   lewo) - wypisywane jako jedna komorka (Unicode albo ACS), zeby pozycja
+   kursora (xg_akt) zgadzala sie z tym, co widac; ncurses pokazalby je
+   jako ^X ^Y ^Z ^[ po 2 komorki. */
+static void wypisz_tekst(int y, int x, const char *text, int len)
+{
+    int i = 0, start;
+
+    while (i < len)
+    {
+        start = i;
+        while (i < len && (text[i] < 24 || text[i] > 27)) i++;
+        if (i > start) mvaddnstr(y, x + start, text + start, i - start);
+        if (i == len) break;
+        switch (text[i])
+        {
+        case 24: znak_xy(y, x + i, L"\u2191", ACS_UARROW); break;
+        case 25: znak_xy(y, x + i, L"\u2193", ACS_DARROW); break;
+        case 26: znak_xy(y, x + i, L"\u2192", ACS_RARROW); break;
+        default: znak_xy(y, x + i, L"\u2190", ACS_LARROW); break;
+        }
+        i++;
+    }
+}
+
 int term_type(int y, int x, char* text, int lenth, unsigned int attr)
 {
     int actual_len;
@@ -277,7 +305,7 @@ int term_type(int y, int x, char* text, int lenth, unsigned int attr)
     if (actual_len > x_max - x + 1) actual_len = x_max - x + 1;
 
     /* Move cursor and print text */
-    mvprintw(y, x, "%.*s", actual_len, text);
+    wypisz_tekst(y, x, text, actual_len);
 
     xg_akt += actual_len;
     return actual_len;
