@@ -58,6 +58,11 @@ PRZYPADKI = [
      ['2:Kod [0-4]2 dwa    ??', '20:R=0 T=[2] I=0']),
     ('z wpis 1 zly znak', pole(1), ['9', '1', 'ENT', 't'],
      ['2:Kod [0-4]1 jeden  ??', '20:R=21 T=[1] I=0']),
+    # zly klawisz i Enter: przyjmuje widoczny znak (bez zmiany = 0); wczesniej Enter nic nie dawal
+    ('z zly znak Enter', pole(1), ['9', 'ENT'],
+     ['2:Kod [0-4]2 dwa    ??', '20:R=0 T=[2] I=0']),
+    ('z pusty znak Enter', pole(1, znak=''), ['ENT', '1', 'ENT', 't'],
+     ['2:Kod [0-4]1 jeden  !?', '20:R=21 T=[1] I=0']),
     ('z wpis 1 gora', pole(1), ['UP', 'UP', 'ENT', 't'],
      ['2:Kod [0-4]4 cztery ??', '20:R=21 T=[4] I=0']),
     ('z wpis 1 gora zawija', pole(1, znak='4'), ['UP', 'ENT', 't'],

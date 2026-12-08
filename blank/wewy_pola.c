@@ -1144,7 +1144,8 @@ WP:
             if (zn == NLCR) zn = CR/*Get_Char()*/;
             if (zn == CR)
             {
-                if (nznak != '?') zn = nznak;
+                /* EOS jako znak = SPEC: GETchar() zjadlby nastepny klawisz */
+                if (nznak != '?' && nznak != EOS) zn = nznak;
                 if (sukces == 1) break;
             }
             if (zn == EOS || zn == SPEC)
@@ -1194,7 +1195,13 @@ WP:
                     }
                 }
             }
-            else nznak = sprawdz_znak(zn, opcje, dlopt, &sukces, &iopt);
+            else
+            {
+                /* zly klawisz nie zmienia znaku (bylo EOS - Enter zjadal
+                   nastepny klawisz); Enter przyjmuje to, co widac */
+                znk = sprawdz_znak(zn, opcje, dlopt, &sukces, &iopt);
+                if (sukces != 0) nznak = znk;
+            }
         }
         while (sukces == 0);
         term_type(y, xp, &nznak, 1, attr_d);
