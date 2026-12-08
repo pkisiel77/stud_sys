@@ -17,7 +17,7 @@ int okno_text(signed char wpis, int y, int x0, int size,
 
 /* Pole tekstowe okno_text_menu(): stan wspolny pomocniczych funkcji.
    monit - bez koncowki " ??..." (w text, monit[pznak] = EOS do konca),
-   format = "%-<size>s" | form = monit z " %s" dla bscanf() | bufor - tekst. */
+   format - jeden bufor: form (monit z "%s" dla bscanf()) | bufor (tekst). */
 struct pole_tekst
 {
     int y, x0, xmax, size, im, pznak, txl, dltn, dl_monitu;
@@ -206,16 +206,15 @@ int okno_text_menu(signed char wpis, int y, int x0, int size,
         term_type(y, m_wherex(), " NULL ", 0,ATTR_A);
         return tekst_koniec(&p, m_wherex());
     }
-    /* format (8) + form: monit z prefiksem i " %s" (+3) + bufor (size + 1);
-       bylo xmax - x0 + 14 - o bajt za malo przy prefiksie 2-znakowym (#142) */
+    /* form: monit z prefiksem i "%s" (+3) + bufor (size + 1) (#142);
+       dawny format "%-<size>s" przed form nie byl uzywany */
     p.dl_monitu = strlen(monit);
-    dl_format = 8 + p.dl_monitu + 3 + size + 1;
+    dl_format = p.dl_monitu + 3 + size + 1;
     p.format = (char*)Malloc(dl_format * sizeof(char));
     if (p.format == NULL) return tekst_koniec(&p, -1);
-    p.form = &p.format[8];
+    p.form = p.format;
     p.bufor = &p.form[p.dl_monitu + 3];
     p.bufor[0] = EOS;
-    snprintf(p.format, 8, "%%-%ds", size);
     if ((monit[0] != '#' && monit[1] != '#') || wpis == 2)
         przepisz(p.bufor, string, dlstr + 1);
     Okno(y, x0, y, p.xmax, attr);
