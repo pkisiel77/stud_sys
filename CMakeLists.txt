@@ -297,6 +297,18 @@ if(BUILD_TESTING)
                      COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tests/ui_czytaj.py"
                              $<TARGET_FILE:czytaj_probe>)
             set_tests_properties(ui_czytaj PROPERTIES TIMEOUT 180)
+
+            # mscanf() / bscanf() silnika formularzy (issue #88)
+            add_executable(scanf_probe
+                tests/scanf_probe.c
+                $<TARGET_OBJECTS:studsys_common>
+                $<TARGET_OBJECTS:studsys_test_core>
+            )
+            target_link_libraries(scanf_probe PRIVATE studsys_build_options)
+            add_test(NAME ui_scanf
+                     COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tests/ui_scanf.py"
+                             $<TARGET_FILE:scanf_probe> ${STUDSYS_LANG_NORMALIZED})
+            set_tests_properties(ui_scanf PROPERTIES TIMEOUT 180)
         elseif(STUDSYS_UI_TESTS STREQUAL "ON")
             message(FATAL_ERROR "STUDSYS_UI_TESTS=ON requires Python 3 with pyte (pip install pyte)")
         else()
