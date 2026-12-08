@@ -179,9 +179,46 @@ def main():
         if faktyczne != oczekiwane:
             print(f"FAIL {nazwa}: {faktyczne!r}, oczekiwane {oczekiwane!r}")
             zle += 1
+    zle += locale_z_przecinkiem(binary, pokaz)
     if zle:
         sys.exit(1)
     print(f"ui scanf: OK ({len(PRZYPADKI)} przypadkow)")
+
+
+# locale z przecinkiem dziesietnym (#132): program ma czytac i pisac kropke
+PRZYPADKI_PL = [
+    (['m', '%f%g%e'], ['1', '.', '5', ' ', '3', 'e', '2', ' ', '4', 'ENT'],
+     '20:R=3 f=1.5 f=300 e=4'),
+    (['b', '%d%f', '1 2.5'], ['ENT'], '20:R=2 d=1 f=2.5 T=[1 2.5]'),
+]
+
+
+def locale_z_przecinkiem(binary, pokaz):
+    import locale
+    for nazwa in ("pl_PL.UTF-8", "pl_PL.utf8"):
+        try:
+            locale.setlocale(locale.LC_NUMERIC, nazwa)
+        except locale.Error:
+            continue
+        locale.setlocale(locale.LC_NUMERIC, "C")
+        break
+    else:
+        print("ui scanf: brak locale pl_PL - pomijam test LC_NUMERIC")
+        return 0
+    stare = os.environ["LC_ALL"]
+    os.environ["LC_ALL"] = nazwa
+    zle = 0
+    try:
+        for args, klawisze, oczekiwany in PRZYPADKI_PL:
+            wynik = [w for w in uruchom(binary, args, klawisze) if w.startswith("20:")]
+            if pokaz:
+                print(f"    {nazwa} {args!r}: {wynik!r}")
+            elif wynik != [oczekiwany]:
+                print(f"FAIL {nazwa} {args!r}: {wynik!r}, oczekiwane {oczekiwany!r}")
+                zle += 1
+    finally:
+        os.environ["LC_ALL"] = stare
+    return zle
 
 
 if __name__ == "__main__":

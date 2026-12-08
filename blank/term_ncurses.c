@@ -151,6 +151,9 @@ void InitConsole(void)
     if (terminal_initialized) return;
 
     setlocale(LC_ALL, "");
+    /* liczby zawsze z kropka (#132): atof() w formularzach i printf("%g")
+       nie zaleza od LANG (np. pl_PL ma przecinek); UTF-8 zostaje z LC_CTYPE */
+    setlocale(LC_NUMERIC, "C");
     {
         const char *cs = nl_langinfo(CODESET);
         utf8_terminal = cs != NULL && (strcmp(cs, "UTF-8") == 0 || strcmp(cs, "utf8") == 0);
