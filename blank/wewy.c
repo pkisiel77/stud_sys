@@ -987,7 +987,7 @@ int okno_menu(char* opcje[], int kmax, int opcja0,
     unsigned int att;
     int k_inv, i, y, dl_tyt, l_linii, k, tx_size, ret, ip, k_ost;
     int xp, xm, yp, ym, Ym, y_kur = 0, x_kur = 0, n, ik, x, ip_old;
-    char znak, **buf, *text, *koniec = "<Esc>", jest;
+    char **buf, *text, *koniec = "<Esc>", jest;
     if (Xp < X_L0) Xp = X_L0;
     if (Xm > MXR_MAX) Xm = MXR_MAX;
     if (Yp < Y_G0) Yp = Y_G0;
@@ -1137,16 +1137,12 @@ int okno_menu(char* opcje[], int kmax, int opcja0,
             }
             if (i < kmax) text = opcje[i];
             else text = koniec;
-            znak = EOS;
+            /* opcja obcinana dlugoscia wydruku - bez pisania w napisie
+               wywolujacego (moze byc staly, #142) */
             k = strlen(text);
-            if (k + xp > xm - 1)
-            {
-                znak = text[xm - xp - 1];
-                text[xm - xp - 1] = EOS;
-            }
+            if (k > xm - xp - 1) k = xm - xp - 1;
             term_type(y, xp, " ", 1, att);
-            term_type(y, xp + 1, text, 0, att);
-            if (znak != EOS) text[xm - xp - 1] = znak;
+            if (k > 0) term_type(y, xp + 1, text, k, att);
             for (x = m_wherex(); x <= xm; x++) term_type(y, x, " ", 1, att);
         }
         /* fprintf(mystderr," y_cur=%d x_cur=%d k_inv=%d",y_kur,x_kur,k_inv); */
@@ -1978,7 +1974,7 @@ char wczytaj_string(int y, int x, char* monit, char* text, int size,
 int monit_textowy(int yp, int xp, unsigned int attr, char* text)
 {
     int k, tx_size, ret, dl;
-    char *buf, znak = 0;
+    char *buf;
     int xkursora, ykursora;
     unsigned int old_attr;
     xkursora = m_wherex();
@@ -1988,25 +1984,20 @@ int monit_textowy(int yp, int xp, unsigned int attr, char* text)
     k = term_save_image(yp, xp, "a", 0);
     tx_size = strlen(text);
     dl = MX_MAX - (xp + tx_size);
-    if (dl < 0)
-    {
-        tx_size += dl;
-        znak = text[tx_size];
-        text[tx_size] = EOS;
-    }
+    if (dl < 0) tx_size += dl; /* obcinany wydruk, nie napis (#142) */
+    if (tx_size < 0) tx_size = 0;
     buf = (char*)Malloc(tx_size * k + 1);
     if (buf != NULL)
     {
         term_save_image(yp, xp, buf, tx_size);
     }
-    term_type(yp, xp, text, 0, attr);
+    if (tx_size > 0) term_type(yp, xp, text, tx_size, attr);
     ret = czekaj_na_klawisz();
     if (buf != NULL)
     {
         term_restore_image(yp, xp, buf, tx_size);
         Free(buf);
     }
-    text[tx_size] = znak;
     attryb = old_attr;
     setcursor(cursor);
     m_gotoxy(xkursora, ykursora);
