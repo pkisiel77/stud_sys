@@ -123,12 +123,19 @@ PRZYPADKI = [
 ]
 
 
-def ekran(prog):
-    return [f"{y}:{line.rstrip()}" for y, line in enumerate(prog.screen.display)
-            if y > 0 and line.strip()]
+def ekran(prog, podswietl=False):
+    """Niepuste wiersze "y:tekst"; podswietl - '*' przed wierszem z bialym
+    tlem (wybrana pozycja menu, pole w kolorze attr_o)."""
+    wynik = []
+    for y, line in enumerate(prog.screen.display):
+        if y == 0 or not line.strip():
+            continue
+        jasny = podswietl and any(c.bg == "white" for c in prog.screen.buffer[y].values())
+        wynik.append(f"{'*' if jasny else ''}{y}:{line.rstrip()}")
+    return wynik
 
 
-def uruchom(binary, args, klawisze):
+def uruchom(binary, args, klawisze, podswietl=False):
     home = tempfile.mkdtemp(prefix="stud_sys_znak_")
     prog = Program(binary, home, args)
     try:
@@ -138,7 +145,7 @@ def uruchom(binary, args, klawisze):
         for k in klawisze:
             if k == 'EKRAN':  # stan ekranu w trakcie (menu, pytanie t/n)
                 prog.pump(0.2)
-                migawki += ['>' + w for w in ekran(prog)]
+                migawki += ['>' + w for w in ekran(prog, podswietl)]
                 continue
             os.write(prog.fd, KLAWISZE.get(k, k.encode()))
             prog.pump(0.15)
@@ -146,7 +153,7 @@ def uruchom(binary, args, klawisze):
         while "KONIEC" not in prog.text() and time.time() < end:
             prog.pump(0.1)
         if "KONIEC" not in prog.text():
-            fail(f"{args} {klawisze}: okno_tabl_znak nie wrocilo", prog)
+            fail(f"{args} {klawisze}: funkcja nie wrocila", prog)
         # ncurses moze wyslac wiersz 0 przed reszta odswiezenia - doczytaj
         prog.pump(0.5)
         wynik = migawki + ekran(prog)
@@ -160,16 +167,17 @@ def uruchom(binary, args, klawisze):
         shutil.rmtree(home, ignore_errors=True)
 
 
-def main():
+def wykonaj(przypadki, opis, podswietl=False):
+    """Wspolny przebieg testow z probe: argv[1] probe, --pokaz, =fragment."""
     binary = os.path.abspath(sys.argv[1])
     pokaz = "--pokaz" in sys.argv[2:]
     zle = 0
     tylko = [a for a in sys.argv[2:] if a.startswith("=")]
-    for nazwa, args, klawisze, oczekiwane in PRZYPADKI:
+    for nazwa, args, klawisze, oczekiwane in przypadki:
         if tylko and not any(t[1:] in nazwa for t in tylko):
             continue
         try:
-            faktyczne = uruchom(binary, args, klawisze)
+            faktyczne = uruchom(binary, args, klawisze, podswietl)
         except (SystemExit, OSError):
             if not pokaz:
                 raise
@@ -183,7 +191,11 @@ def main():
             zle += 1
     if zle:
         sys.exit(1)
-    print(f"ui znak: OK ({len(PRZYPADKI)} przypadkow)")
+    print(f"{opis}: OK ({len(przypadki)} przypadkow)")
+
+
+def main():
+    wykonaj(PRZYPADKI, "ui znak")
 
 
 if __name__ == "__main__":

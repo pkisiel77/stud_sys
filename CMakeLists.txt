@@ -321,6 +321,18 @@ if(BUILD_TESTING)
                      COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tests/ui_znak.py"
                              $<TARGET_FILE:znak_probe> ${STUDSYS_LANG_NORMALIZED})
             set_tests_properties(ui_znak PROPERTIES TIMEOUT 180)
+
+            # okno_menu() / okno_text_menu() silnika formularzy (issue #88)
+            add_executable(menu_probe
+                tests/menu_probe.c
+                $<TARGET_OBJECTS:studsys_common>
+                $<TARGET_OBJECTS:studsys_test_core>
+            )
+            target_link_libraries(menu_probe PRIVATE studsys_build_options)
+            add_test(NAME ui_menu
+                     COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tests/ui_menu.py"
+                             $<TARGET_FILE:menu_probe> ${STUDSYS_LANG_NORMALIZED})
+            set_tests_properties(ui_menu PROPERTIES TIMEOUT 240)
         elseif(STUDSYS_UI_TESTS STREQUAL "ON")
             message(FATAL_ERROR "STUDSYS_UI_TESTS=ON requires Python 3 with pyte (pip install pyte)")
         else()
