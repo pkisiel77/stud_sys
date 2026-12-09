@@ -7,6 +7,7 @@
 #include "scheduler.h"
 #include "zlecenia.h"
 #include "core.h"
+#include "powiadom.h"
 
 
 int pobierz_rekord_uslugi(int* nr_rekordu, int kod_uslugi, int ob_konc, struct agenda** As, struct agenda** Anew,
@@ -27,6 +28,13 @@ int pobierz_rekord_uslugi(int* nr_rekordu, int kod_uslugi, int ob_konc, struct a
         return 0;
     }
     Ab = (struct agenda**)getRepDataPtr(&nrR);
+    if (Ab == NULL) /* wszystkie bufory danych raportow zajete */
+    {
+        *nr_rekordu = -1;
+        powiadom(POW_ALARM, L_POW_RT_REP_BUSY, nazwa);
+        return 0;
+    }
+    if (ob_konc > nrR - 1) ob_konc = nrR - 1; /* miejsce na nowe zlecenie */
     for (i = 0, nr = 0; i < ob_konc; i++)
     {
         Ab[i] = NULL;
@@ -194,6 +202,11 @@ int pokaz_listy_zlecen(struct agenda* Anew, int kod_uslugi, char* tytul)
     }
     /* ------- zebranie adresow uslug budzika w agendzie do pokazania listy -- */
     Ab = (struct agenda**)getRepDataPtr(&lbm); /* zalozenie semafora */
+    if (Ab == NULL)
+    {
+        powiadom(POW_ALARM, L_POW_RT_REP_BUSY, tytul);
+        return ret;
+    }
     for (i = 0, nr = 0; i < lbm; i++)
     {
         A = SysA[i];
