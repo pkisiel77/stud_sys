@@ -128,6 +128,18 @@ Powiązane funkcje (`scheduler.c`, deklaracje w `scheduler.h` i `blank/sys_dekl.
 - `check_queue()`
 - `cancel_serv()`
 
+Cykl życia zlecenia w kolejce:
+
+- wywołanie (`number_of_calls`) liczy się dopiero, gdy rekord wejdzie do kolejki;
+  aktywacja rekordu, który wciąż czeka w kolejce, łączy się z poprzednią,
+- rekord z `number_of_calls == 0` jest usuwany z agendy dopiero po wykonaniu
+  ostatniego wywołania (`agenda_oczekuje()`); `free_service()` usuwa go też z `SysQ`,
+- `prior_plus` podnosi `cur_prior` o tyle za każdą sekundę czekania w kolejce,
+- pełna agenda/kolejka nie zatrzymuje planisty: zdarzenie trafia do dziennika RT
+  i powiadomień; komunikat z czekaniem na klawisz tylko poza planistą (formularze),
+- dashboard i kafelki pulpitu oceniają stan przez `agenda_oczekuje()`: „Gotowe”
+  to rekord czekający na wykonanie, nie wpis już wykonany.
+
 Dziennik RT (`rtlog.c`): `insert_to_agenda()`, `insert_to_queue()` i
 `free_service()` zapisują zdarzenia (dodano / gotowe / usunięto / brak miejsca)
 w pierścieniowym buforze `RTLOG_MAX` wpisów; kolejne aktywacje tego samego

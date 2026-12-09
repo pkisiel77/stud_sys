@@ -248,6 +248,171 @@ static void test_record_lookup_past_last_returns_last_record(void)
     reset_scheduler();
 }
 
+/* ---- cykl zycia zadania: agenda <-> kolejka (#147) ---- */
+static int wywolania;
+static int licz_main(void *DA)
+{
+    struct agenda *A = (struct agenda *)DA;
+    wywolania++;
+    A->state = 0;
+    return 0;
+}
+
+static struct Service usluga_testowa = {
+    .name = "test", .l_rek_max = 1, .kod_uslugi = 990,
+    .str_size = (int)sizeof(struct agenda), .main_modul = licz_main,
+};
+
+static int dodaj_zadanie(char mode, int wywolan)
+{
+    struct agenda wzor;
+    memset(&wzor, 0, sizeof(wzor));
+    wzor.S = &usluga_testowa;
+    wzor.mode = mode;
+    wzor.Interval = 1;
+    wzor.delay = 0.0f;
+    wzor.prior = 10;
+    wzor.number_of_calls = wywolan;
+    return insert_to_agenda(&wzor);
+}
+
+static int w_kolejce(const struct agenda *A)
+{
+    int i;
+    for (i = 0; i < Q_SIZE; i++)
+        if (SysQ[i] == A) return 1;
+    return 0;
+}
+
+/* Jednorazowe zadanie w kolejce nie moze zniknac z agendy, zanim sie
+   wykona (licznik spada do 0 juz przy wstawieniu do kolejki). */
+static void test_oneshot_waits_in_queue_until_executed(void)
+{
+    struct agenda *A;
+    int poz;
+
+    reset_scheduler();
+    wywolania = 0;
+    poz = dodaj_zadanie('t', 1);
+    CHECK(poz > 0);
+    A = SysA[poz];
+    check_agenda(1);
+    CHECK(w_kolejce(A));
+    check_agenda(1);           /* sekunda minela, kolejka jeszcze nie obsluzona */
+    CHECK(SysA[poz] == A);
+    CHECK(check_queue() == A);
+    A->S->main_modul(A);
+    CHECK(wywolania == 1);
+    check_agenda(1);           /* wykonane: teraz usuwamy */
+    CHECK(SysA[poz] == NULL);
+    CHECK(!w_kolejce(A));
+    CHECK(check_queue() == NULL);
+}
+
+/* Usuniecie zadania z agendy usuwa je tez z kolejki. */
+static void test_free_service_clears_queue(void)
+{
+    struct agenda *A;
+    int poz;
+
+    reset_scheduler();
+    poz = dodaj_zadanie('p', -1);
+    A = SysA[poz];
+    check_agenda(1);
+    CHECK(w_kolejce(A));
+    A->state = 0;              /* wykonane, czeka na sprzatniecie */
+    free_service(A);
+    CHECK(SysA[poz] == NULL);
+    CHECK(!w_kolejce(A));
+}
+
+/* Seria wykonuje wszystkie wywolania, takze gdy kolejka jest obslugiwana
+   rzadziej niz co sekunde (aktywacja zadania czekajacego w kolejce nie
+   zjada wywolania), potem zadanie znika. */
+static void test_series_runs_all_calls(void)
+{
+    int poz, s;
+
+    reset_scheduler();
+    wywolania = 0;
+    poz = dodaj_zadanie('s', 3);
+    for (s = 0; s < 5; s++) {
+        struct agenda *A;
+        check_agenda(1);
+        check_agenda(1);       /* kolejka obslugiwana co 2 s */
+        A = check_queue();
+        if (A != NULL) A->S->main_modul(A);
+    }
+    CHECK(wywolania == 3);
+    CHECK(SysA[poz] == NULL);
+}
+
+/* Pelna kolejka nie zatrzymuje planisty (bez czekania na klawisz). */
+static void test_full_queue_does_not_block(void)
+{
+    static struct agenda zajete[Q_SIZE];
+    struct agenda nowe = ready_task(1);
+    int i;
+
+    reset_scheduler();
+    for (i = 0; i < Q_SIZE; i++) {
+        zajete[i] = ready_task(1);
+        SysQ[i] = &zajete[i];
+    }
+    NoServisMax = Q_SIZE - 1;
+    nowe.S = &usluga_testowa;
+    nowe.state = 0;
+    CHECK(insert_to_queue(&nowe) == -1);
+    CHECK(!w_kolejce(&nowe));
+}
+
+/* prior_plus podnosi priorytet zadania czekajacego w kolejce. */
+static void test_priority_grows_while_waiting(void)
+{
+    struct agenda czeka = ready_task(10);
+    struct agenda nowe = ready_task(25);
+
+    reset_scheduler();
+    czeka.prior_plus = 5;
+    czeka.last_time = sek_akt - 4;     /* czeka 4 s: 10 + 4*5 = 30 */
+    nowe.last_time = sek_akt;
+    SysQ[0] = &nowe;
+    SysQ[1] = &czeka;
+    NoServisMax = 1;
+    select_mode = MAX_PRIOR;
+
+    CHECK(check_queue() == &czeka);
+    CHECK(czeka.cur_prior == 30);
+}
+
+/* Dashboard: wykonany wpis w kolejce nie jest "gotowy", a zadanie
+   czekajace w kolejce na ostatnie wywolanie nie jest "wylaczone". */
+static void test_status_snapshot_follows_queue_state(void)
+{
+    struct agenda wykonane = ready_task(20);
+    struct agenda ostatnie = ready_task(30);
+    struct sys_status_row rows[AG_SIZE];
+    struct sys_status_summary summary;
+
+    reset_scheduler();
+    wykonane.S = &usluga_testowa;
+    wykonane.state = 0;
+    ostatnie.S = &usluga_testowa;
+    ostatnie.mode = 't';
+    ostatnie.number_of_calls = 0;
+    SysA[1] = &wykonane;
+    SysA[2] = &ostatnie;
+    SysQ[0] = &wykonane;
+    SysQ[1] = &ostatnie;
+    NoServisMax = 1;
+
+    CHECK(sys_status_snapshot(rows, AG_SIZE, &summary) == 2);
+    CHECK(rows[0].state == SYS_STATUS_WAITING);
+    CHECK(rows[1].state == SYS_STATUS_READY);
+    CHECK(summary.queued == 1);
+    CHECK(summary.active == 2);
+}
+
 int main(void)
 {
     test_max_priority_scans_whole_queue();
@@ -261,6 +426,12 @@ int main(void)
     test_system_date_uses_calendar_month();
     test_save_without_new_record_does_not_exit_report();
     test_record_lookup_past_last_returns_last_record();
+    test_oneshot_waits_in_queue_until_executed();
+    test_free_service_clears_queue();
+    test_series_runs_all_calls();
+    test_full_queue_does_not_block();
+    test_priority_grows_while_waiting();
+    test_status_snapshot_follows_queue_state();
 
     return test_wynik("scheduler");
 }
