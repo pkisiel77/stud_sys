@@ -117,7 +117,8 @@ Główny przepływ:
 2. `check_agenda()` zmniejsza `delay`,
 3. gotowe rekordy trafiają do kolejki przez `insert_to_queue()`,
 4. `check_queue()` wybiera rekord do wykonania,
-5. wywoływany jest `A->S->main_modul(A)`,
+5. wywoływany jest `A->S->main_modul(A)`; `check_services()` (wołana z `GET_char()`)
+   powtarza kroki 4–5, aż w kolejce nie zostanie nic gotowego,
 6. po wykonaniu rekord wraca do dalszego harmonogramowania albo jest usuwany.
 
 Powiązane funkcje (`scheduler.c`, deklaracje w `scheduler.h` i `blank/sys_dekl.h`):
