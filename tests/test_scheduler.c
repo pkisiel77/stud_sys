@@ -488,6 +488,66 @@ static void test_service_without_main_leaves_queue(void)
     CHECK(SysQ[0] == NULL);
 }
 
+/* status 1 ("wchodzi zawsze"): aktywacja zlecenia czekajacego w kolejce
+   wykonuje sie takze - stara i nowa. */
+static void test_status_always_runs_both_activations(void)
+{
+    struct agenda *A;
+    int poz, i;
+
+    reset_scheduler();
+    wywolania = 0;
+    poz = dodaj_zadanie('p', -1);
+    A = SysA[poz];
+    A->status = 1;
+    check_agenda(1);
+    check_agenda(1);           /* druga aktywacja, pierwsza jeszcze czeka */
+    check_services();
+    CHECK(wywolania == 2);
+    CHECK(check_queue() == NULL);
+    for (i = 0; i < Q_SIZE; i++) CHECK(SysQ[i] == NULL);
+    free_service(A);
+}
+
+/* status 1: nowa aktywacja w trakcie wykonania (np. dialog budzika woła
+   GET_char) nie uzbraja rekordu ponownie - bez rekurencji tego samego
+   zlecenia; wykona sie po zakonczeniu. */
+static void test_status_always_does_not_rearm_running_task(void)
+{
+    struct agenda task = ready_task(5);
+
+    reset_scheduler();
+    task.S = &usluga_testowa;
+    task.status = 1;
+    task.state = -1;           /* wykonywane */
+    SysQ[0] = &task;
+    NoServisMax = 0;
+    CHECK(insert_to_queue(&task) == 1);
+    CHECK(task.state == -1);
+    CHECK(check_queue() == NULL);
+    task.state = 0;            /* koniec wykonania */
+    CHECK(check_queue() == &task);
+}
+
+/* status 2 ("usuwa poprzednio wstawione"): jeden wpis, czas oczekiwania
+   liczony od nowej aktywacji. */
+static void test_status_replace_keeps_one_entry(void)
+{
+    struct agenda task = ready_task(5);
+    int i, n = 0;
+
+    reset_scheduler();
+    task.S = &usluga_testowa;
+    task.status = 2;
+    task.last_time = sek_akt - 10;
+    SysQ[0] = &task;
+    NoServisMax = 0;
+    CHECK(insert_to_queue(&task) == -1);
+    CHECK(task.last_time == sek_akt);
+    for (i = 0; i < Q_SIZE; i++) n += SysQ[i] == &task;
+    CHECK(n == 1);
+}
+
 int main(void)
 {
     test_max_priority_scans_whole_queue();
@@ -510,6 +570,9 @@ int main(void)
     test_active_counts_pending_last_call();
     test_record_fetch_without_free_report_buffer();
     test_services_run_all_ready_tasks();
+    test_status_always_runs_both_activations();
+    test_status_always_does_not_rearm_running_task();
+    test_status_replace_keeps_one_entry();
     test_service_without_main_leaves_queue();
 
     return test_wynik("scheduler");

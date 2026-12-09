@@ -311,14 +311,25 @@ void free_agenda_mem(struct agenda* A)
     Free(A);
 }
 
-/* i >= 0: zdejmuje wpis SysQ[i] (zlecenie jednorazowe usuwa tez z agendy);
+/* i >= 0: zdejmuje wykonany wpis SysQ[i]. Gdy w kolejce czeka kolejna
+   aktywacja tego zlecenia (status 1), rekord jest uzbrajany ponownie;
+   inaczej zlecenie jednorazowe znika tez z agendy.
    i < 0: zwalnia szablon jednorazowego zlecenia A. */
 void cancel_serv(struct agenda* A, int i)
 {
     if (i >= 0)
     {
+        int j;
         A = SysQ[i];
         SysQ[i] = NULL;
+        for (j = 0; j <= NoServisMax; j++)
+        {
+            if (SysQ[j] == A)
+            {
+                A->state = 1;
+                return;
+            }
+        }
         if (A->mode == 't') free_service(A);
         return;
     }
@@ -397,25 +408,29 @@ static int wolne_miejsce_kolejki(void)
     return i < Q_SIZE ? i : -1;
 }
 
-/* Wstawia gotowe zlecenie do kolejki. status: 1 - zawsze (takze drugi raz);
-   inaczej zlecenie juz czekajace w kolejce nie wchodzi ponownie (2 -
-   odswieza mu czas wstawienia). Zwraca indeks w SysQ albo -1. */
+/* Wstawia gotowe zlecenie do kolejki. Gdy poprzednia aktywacja jeszcze
+   czeka albo sie wykonuje, decyduje status (formularz zlecenia):
+   0 - nowa nie wchodzi; 1 - wchodzi i wykona sie po poprzedniej (drugi
+   wpis; rekord uzbraja cancel_serv() po wykonaniu); 2 - zastepuje
+   poprzednia: jeden wpis, czas oczekiwania od nowej aktywacji.
+   Zwraca indeks w SysQ albo -1. */
 int insert_to_queue(struct agenda* A)
 {
-    int i, poz = -1;
-    if (A->status != 1)
+    int i, poz = -1, kolejna = 0;
+    for (i = 0; i <= NoServisMax; i++)
     {
-        for (i = 0; i <= NoServisMax; i++)
+        if (SysQ[i] != A) continue;
+        if (A->state == 0) /* wykonany wpis czeka na sprzatniecie: zajmujemy go */
         {
-            if (SysQ[i] != A) continue;
-            if (A->state != 0)
-            {
-                if (A->status > 1) A->last_time = sek_akt;
-                return -1;
-            }
-            poz = i; /* wykonany wpis czeka na sprzatniecie: zajmujemy go */
+            poz = i;
             break;
         }
+        if (A->status != 1)
+        {
+            if (A->status > 1) A->last_time = sek_akt;
+            return -1;
+        }
+        kolejna = 1;
     }
     if (poz < 0) poz = wolne_miejsce_kolejki();
     if (poz < 0)
@@ -430,10 +445,13 @@ int insert_to_queue(struct agenda* A)
     }
     if (poz > NoServisMax) NoServisMax = poz;
     kolejka_pelna_zgloszona = 0;
-    A->state = 1;
-    A->last_time = sek_akt;
-    A->cur_prior = A->prior;
     SysQ[poz] = A;
+    if (!kolejna) /* kolejna aktywacja nie rusza stanu czekajacej/wykonywanej */
+    {
+        A->state = 1;
+        A->last_time = sek_akt;
+        A->cur_prior = A->prior;
+    }
     rt_log(RTLOG_KOLEJKA, A);
     return poz;
 }

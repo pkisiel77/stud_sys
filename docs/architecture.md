@@ -135,6 +135,9 @@ Cykl życia zlecenia w kolejce:
   aktywacja rekordu, który wciąż czeka w kolejce, łączy się z poprzednią,
 - rekord z `number_of_calls == 0` jest usuwany z agendy dopiero po wykonaniu
   ostatniego wywołania (`agenda_oczekuje()`); `free_service()` usuwa go też z `SysQ`,
+- `status` decyduje o aktywacji rekordu, który wciąż jest w kolejce:
+  0 – pomijana, 1 – drugi wpis, wykona się po poprzedniej (rekord uzbraja
+  `cancel_serv()`), 2 – zastępuje poprzednią (jeden wpis, czas oczekiwania od nowa),
 - `prior_plus` podnosi `cur_prior` o tyle za każdą sekundę czekania w kolejce,
 - pełna agenda/kolejka nie zatrzymuje planisty: zdarzenie trafia do dziennika RT
   i powiadomień; komunikat z czekaniem na klawisz tylko poza planistą (formularze),

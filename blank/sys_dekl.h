@@ -56,7 +56,7 @@ struct agenda
     int cur_prior;
     time_t last_time;
     int state; /* stan wykonania: 0 - zakoncz; 1 - poczatek; 2, .. dalej */
-    int status; /* 0 nie wchodzi gdy stare w kol; 1 wchodzi zawsze; 2 usuwa stare */
+    int status; /* aktywacja, gdy poprzednia jeszcze w kolejce: 0 pomijana; 1 wykona sie po niej; 2 zastepuje ja */
     void* data; /* dalsze (specyficzne) dane dane uslugi */
     struct rt_data rt; /* dane pomiarowe RT */
 };
