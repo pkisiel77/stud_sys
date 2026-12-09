@@ -432,6 +432,26 @@ static void test_active_counts_pending_last_call(void)
     CHECK(!agenda_aktywne(NULL));
 }
 
+/* Wszystkie bufory danych raportow zajete: pobierz_rekord_uslugi() nie
+   moze uzyc NULL z getRepDataPtr(). */
+static void test_record_fetch_without_free_report_buffer(void)
+{
+    void **zajete[8];
+    struct agenda *As = NULL, *Anew = NULL, **SA = NULL;
+    int n = 0, rozmiar, nr = 0;
+
+    scheduler_init();          /* przydziela bufory danych raportow */
+    reset_scheduler();
+    while (n < 8 && (zajete[n] = getRepDataPtr(&rozmiar)) != NULL) n++;
+    CHECK(n < 8);
+    CHECK(pobierz_rekord_uslugi(&nr, 990, 3, &As, &Anew, &SA, NULL, "test") == 0);
+    CHECK(nr == -1);
+    CHECK(As == NULL);
+    while (n > 0) freeRepDataPtr(zajete[--n]);
+    CHECK(getRepDataPtr(&rozmiar) != NULL);
+    freeRepDataPtr(NULL);
+}
+
 /* Jedno wywolanie check_services() wykonuje wszystkie gotowe zlecenia
    (wczesniej jedno na wywolanie GET_char, ~20/s - kolejka sie zatykala). */
 static void test_services_run_all_ready_tasks(void)
@@ -488,6 +508,7 @@ int main(void)
     test_priority_grows_while_waiting();
     test_status_snapshot_follows_queue_state();
     test_active_counts_pending_last_call();
+    test_record_fetch_without_free_report_buffer();
     test_services_run_all_ready_tasks();
     test_service_without_main_leaves_queue();
 
