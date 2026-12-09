@@ -69,7 +69,7 @@ static void desk_collect(struct desk_info *d, time_t now)
     for (i = 0; i < AG_SIZE; i++) {
         struct agenda *A = SysA[i];
         if (A == NULL || A->S == NULL) continue;
-        if (A->number_of_calls == 0 && !agenda_oczekuje(A)) continue; /* wylaczone */
+        if (!agenda_aktywne(A)) continue; /* wylaczone */
         if (A->S->decyzje == dec_budz) {
             float left = desk_left(A, now);
             d->budz_count++;

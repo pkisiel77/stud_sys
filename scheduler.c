@@ -52,6 +52,11 @@ int agenda_oczekuje(const struct agenda* A)
     return 0;
 }
 
+int agenda_aktywne(const struct agenda* A)
+{
+    return A != NULL && (A->number_of_calls != 0 || agenda_oczekuje(A));
+}
+
 /* Usuwa wszystkie wpisy rekordu z kolejki. */
 static void kolejka_usun(const struct agenda* A)
 {

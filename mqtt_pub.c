@@ -180,7 +180,7 @@ static void mqtt_publikuj_wszystkie(struct mqtt_cfg *cfg)
 
     for (i = 0; i <= AgendaMax; i++) {
         struct agenda *A = SysA[i];
-        if (A == NULL || A->number_of_calls == 0) continue;
+        if (!agenda_aktywne(A)) continue;
         if ((A->S)->main_modul == NULL) continue;
         if ((A->S)->decyzje == dec_mqtt) continue; /* pominac siebie */
         if (cfg->zrodlo[0] && strcmp(A->name ? A->name : (A->S)->name, cfg->zrodlo) != 0)

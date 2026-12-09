@@ -413,6 +413,25 @@ static void test_status_snapshot_follows_queue_state(void)
     CHECK(summary.active == 2);
 }
 
+/* Aktywne dla licznikow: z wywolaniami albo z ostatnim w kolejce. */
+static void test_active_counts_pending_last_call(void)
+{
+    struct agenda stale = ready_task(1);
+    struct agenda ostatnie = ready_task(1);
+    struct agenda odwolane = ready_task(1);
+
+    reset_scheduler();
+    ostatnie.number_of_calls = 0;
+    odwolane.number_of_calls = 0;
+    odwolane.state = 0;
+    SysQ[0] = &ostatnie;
+    NoServisMax = 0;
+    CHECK(agenda_aktywne(&stale));
+    CHECK(agenda_aktywne(&ostatnie));
+    CHECK(!agenda_aktywne(&odwolane));
+    CHECK(!agenda_aktywne(NULL));
+}
+
 int main(void)
 {
     test_max_priority_scans_whole_queue();
@@ -432,6 +451,7 @@ int main(void)
     test_full_queue_does_not_block();
     test_priority_grows_while_waiting();
     test_status_snapshot_follows_queue_state();
+    test_active_counts_pending_last_call();
 
     return test_wynik("scheduler");
 }

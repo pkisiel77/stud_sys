@@ -23,4 +23,8 @@ void check_agenda(time_t dt);
 struct agenda* check_queue(void);
 /* 1 - rekord czeka w kolejce na wykonanie (dashboard, pulpit). */
 int agenda_oczekuje(const struct agenda* A);
+/* 1 - zlecenie aktywne dla licznikow i wizualizacji: ma jeszcze wywolania
+   albo jego ostatnie wywolanie czeka w kolejce. Logika modulow (czy
+   zlecenie nie zostalo odwolane) sprawdza samo number_of_calls != 0. */
+int agenda_aktywne(const struct agenda* A);
 #endif

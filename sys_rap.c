@@ -33,7 +33,7 @@ int sys_status_snapshot(struct sys_status_row *rows, int capacity,
         if (A == NULL) continue;
         czeka = agenda_oczekuje(A);    /* takze ostatnie wywolanie (calls == 0) */
         if (summary != NULL) {
-            if (A->number_of_calls != 0 || czeka) {
+            if (agenda_aktywne(A)) {
                 summary->active++;
                 if (A->rt.alarm != RT_ALARM_OK) summary->alarms++;
             }
