@@ -12,6 +12,7 @@
 #include "scheduler.h"
 #include "core.h"
 #include "rtlog.h"
+#include "powiadom.h"
 
 
 #define L_REP_MAX 5
@@ -28,6 +29,8 @@ static int report_act[L_REP_MAX + 2];
 static int ag_rep, q_rep;
 
 static void mod_prior(struct agenda* Q);
+static int w_planiscie = 0;           /* != 0: kod wolany przez planiste (nie czekamy na klawisz) */
+static int kolejka_pelna_zgloszona = 0;
 
 /* Wpis do dziennika RT (rtlog.h); zlecenie systemowe SysA[0] (sprawdz,
    co sekunde) pomijamy, zeby nie zaglusalo zlecen uzytkownika. */
@@ -37,6 +40,45 @@ static void rt_log(int rodzaj, const struct agenda* A)
     if (A == NULL || A == SysA[0]) return;
     nazwa = A->name != NULL ? A->name : (A->S != NULL ? A->S->name : NULL);
     rtlog_dodaj(rodzaj, nazwa, A->prior, sek_akt);
+}
+
+/* Rekord czeka w kolejce na wykonanie (wykonane wpisy maja state == 0
+   i tylko czekaja na sprzatniecie). */
+int agenda_oczekuje(const struct agenda* A)
+{
+    int i;
+    if (A == NULL) return 0;
+    for (i = 0; i < Q_SIZE; i++)
+        if (SysQ[i] == A && A->state != 0) return 1;
+    return 0;
+}
+
+/* Usuwa wszystkie wpisy rekordu z kolejki. */
+static void kolejka_usun(const struct agenda* A)
+{
+    int i;
+    for (i = 0; i < Q_SIZE; i++)
+        if (SysQ[i] == A) SysQ[i] = NULL;
+    while (NoServisMax >= 0 && SysQ[NoServisMax] == NULL) NoServisMax--;
+}
+
+/* Brak miejsca/pamieci na zlecenie: dziennik RT, powiadomienie, a poza
+   planista takze komunikat z czekaniem na klawisz (w planiscie czekanie
+   wolaloby GET_char() -> check_services() rekurencyjnie). */
+static void blad_zlecenia(const struct agenda* A, const char* komunikat, const char* powiadomienie)
+{
+    const char* nazwa = A->name != NULL ? A->name : A->S->name;
+    rt_log(RTLOG_PELNA, A);
+    powiadom(POW_ALARM, powiadomienie, nazwa);
+    if (!w_planiscie)
+    {
+        int x = m_wherex(), y = m_wherey();
+        setcursor(nocursor);
+        term_printf(MY_MAX, X_L0, ATTR_A, (char*)komunikat, nazwa);
+        term_cur(y, x);
+        setcursor(cursor);
+        czekaj_na_klawisz();
+    }
 }
 
 /* Zeruje agende i kolejke oraz przydziela bufory danych raportow. */
@@ -77,8 +119,10 @@ void chk_time(void)
     {
         dt = sek1970 - sek_akt;
         sek_akt = sek1970;
+        w_planiscie++;
         check_agenda(dt);
         if (scheduler_po_sekundzie != NULL) scheduler_po_sekundzie();
+        w_planiscie--;
     }
 }
 
@@ -90,7 +134,10 @@ void check_services(void)
     A = check_queue();
     if (A == NULL) return;
     S = (struct Service*)A->S;
-    if (S->main_modul != NULL) S->main_modul(A);
+    if (S->main_modul == NULL) return;
+    w_planiscie++;
+    S->main_modul(A);
+    w_planiscie--;
 }
 
 void check_agenda(time_t dt)
@@ -103,7 +150,8 @@ void check_agenda(time_t dt)
         A = SysA[i];
         if (A->number_of_calls == 0)
         {
-            free_service(A);
+            /* ostatnie wywolanie jeszcze w kolejce: usuniemy po wykonaniu */
+            if (!agenda_oczekuje(A)) free_service(A);
         }
         else
         {
@@ -111,10 +159,11 @@ void check_agenda(time_t dt)
             if (A->delay > 0) continue;
             else
             {
-                if (A->number_of_calls > 0) A->number_of_calls--;
                 A->delay += A->Interval;
                 if (A->delay < 0) A->delay = A->Interval;
-                insert_to_queue(A);
+                /* wywolanie liczy sie tylko, gdy weszlo do kolejki (zadanie
+                   wciaz czekajace w kolejce laczy kolejne aktywacje) */
+                if (insert_to_queue(A) >= 0 && A->number_of_calls > 0) A->number_of_calls--;
             }
         }
     }
@@ -123,7 +172,7 @@ void check_agenda(time_t dt)
 
 int insert_to_agenda(struct agenda* A)
 {
-    int i, poz = -1, x, y;
+    int i, poz = -1;
     if (A == NULL) return -1;
     if (A->S == NULL) return -1;
     if (A->mode != 'p' && A->mode != 's' && A->mode != 't') return -1;
@@ -140,15 +189,7 @@ int insert_to_agenda(struct agenda* A)
         poz = i;
         if (i >= AG_SIZE)
         {
-            x = m_wherex();
-            y = m_wherey();
-            setcursor(nocursor);
-            rt_log(RTLOG_PELNA, A);
-            term_printf(MY_MAX, X_L0,ATTR_A, L_CORE_ERR_AGENDA_FULL,
-                        ((struct Service*)(A->S))->name);
-            term_cur(y, x);
-            setcursor(cursor);
-            czekaj_na_klawisz();
+            blad_zlecenia(A, L_CORE_ERR_AGENDA_FULL, L_POW_RT_AGENDA_FULL);
             return -1;
         }
         else { AgendaMax = poz; }
@@ -160,13 +201,7 @@ int insert_to_agenda(struct agenda* A)
         An = (struct agenda*)Malloc(size);
         if (An == NULL)
         {
-            x = m_wherex();
-            y = m_wherey();
-            setcursor(nocursor);
-            term_printf(MY_MAX, X_L0,ATTR_A, L_CORE_ERR_NO_MEM_ORDER, (A->S)->name);
-            term_cur(y, x);
-            setcursor(cursor);
-            czekaj_na_klawisz();
+            blad_zlecenia(A, L_CORE_ERR_NO_MEM_ORDER, L_POW_RT_NO_MEM);
             return -1;
         }
         ag_size = sizeof(struct agenda);
@@ -176,6 +211,7 @@ int insert_to_agenda(struct agenda* A)
         if (A->Interval < 1) A->Interval = 1;
         if (A->delay < 0) A->delay = 0;
         przepisz((char*)An, (char*)A, ag_size);
+        An->data = NULL; /* nie wskaznik do danych szablonu */
         if (size > ag_size)
         {
             An->data = (An + 1);
@@ -259,9 +295,13 @@ struct agenda* service_default(int (*decyzje)(int decyzja, int kod_decyzji, int 
     return A;
 }
 
+/* Postarzanie: priorytet rosnie o prior_plus za kazda sekunde czekania
+   w kolejce (last_time - chwila wstawienia). */
 static void mod_prior(struct agenda* Q)
 {
-    (void)Q;
+    long czeka = (long)(sek_akt - Q->last_time);
+    if (czeka < 0) czeka = 0;
+    Q->cur_prior = Q->prior + (int)(Q->prior_plus * czeka);
 }
 
 void free_agenda_mem(struct agenda* A)
@@ -281,8 +321,8 @@ void cancel_serv(struct agenda* A, int i)
     if (i >= 0)
     {
         A = SysQ[i];
-        if (A->mode == 't') free_service(A);
         SysQ[i] = NULL;
+        if (A->mode == 't') free_service(A);
         return;
     }
     if (A->mode == 't')
@@ -366,6 +406,11 @@ int insert_to_queue(struct agenda* A)
         for (i = 0; i <= NoServisMax; i++)
         {
             if (SysQ[i] != A) continue;
+            if (A->state == 0) /* wykonany wpis czeka na sprzatniecie: zajmujemy go */
+            {
+                poz = i;
+                break;
+            }
             if (status > 1) { A->last_time = sek_akt; } /* usuwamy stare zlecenie */
             return -1;
         }
@@ -391,15 +436,18 @@ int insert_to_queue(struct agenda* A)
             poz = i;
             if (poz >= Q_SIZE)
             {
+                /* wola planista (check_agenda): bez czekania na klawisz;
+                   powiadomienie tylko przy pierwszym odrzuceniu */
                 rt_log(RTLOG_PELNA, A);
-                term_printf(MY_MAX, X_L0,ATTR_A, L_CORE_ERR_QUEUE_FULL,
-                            ((struct Service*)(A->S))->name);
-                czekaj_na_klawisz();
+                if (!kolejka_pelna_zgloszona)
+                    powiadom(POW_ALARM, L_POW_RT_QUEUE_FULL, A->name != NULL ? A->name : A->S->name);
+                kolejka_pelna_zgloszona = 1;
                 return -1;
             }
             else { NoServisMax = poz; }
         }
     }
+    kolejka_pelna_zgloszona = 0;
     A->state = 1;
     SysQ[poz] = A;
     (SysQ[poz])->last_time = sek_akt;
@@ -484,6 +532,7 @@ void free_service(struct agenda* A)
     }
     /*	if(A->data!=NULL) Farfree(A->data);  */
     rt_log(RTLOG_USUNIETO, A);
+    kolejka_usun(A);
     free_agenda_mem(A);
     SysA[nr_ag] = NULL;
     if (AgendaMax == nr_ag) AgendaMax--;

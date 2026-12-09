@@ -21,4 +21,6 @@ extern void (*scheduler_po_sekundzie)(void);
 void check_services(void);
 void check_agenda(time_t dt);
 struct agenda* check_queue(void);
+/* 1 - rekord czeka w kolejce na wykonanie (dashboard, pulpit). */
+int agenda_oczekuje(const struct agenda* A);
 #endif

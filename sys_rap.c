@@ -10,15 +10,6 @@ int sys_status_dashboard_active = 0;
 /* wiersze tabeli: pod naglowkiem (y = 6) do MY_MAX - 4 */
 #define STATUS_PAGE_SIZE() (MY_MAX - 9 < 1 ? 1 : MY_MAX - 9)
 
-static int agenda_is_queued(const struct agenda *A)
-{
-    int i;
-    for (i = 0; i < Q_SIZE; i++) {
-        if (SysQ[i] == A) return 1;
-    }
-    return 0;
-}
-
 int sys_status_snapshot(struct sys_status_row *rows, int capacity,
                         struct sys_status_summary *summary)
 {
@@ -29,8 +20,7 @@ int sys_status_snapshot(struct sys_status_row *rows, int capacity,
         summary->queued = 0;
         summary->alarms = 0;
         for (i = 0; i < Q_SIZE; i++) {
-            if (SysQ[i] != NULL && SysQ[i]->number_of_calls != 0)
-                summary->queued++;
+            if (SysQ[i] != NULL && SysQ[i]->state != 0) summary->queued++;
         }
     }
 
@@ -38,10 +28,12 @@ int sys_status_snapshot(struct sys_status_row *rows, int capacity,
         struct agenda *A = SysA[i];
         struct sys_status_row *row;
         const char *name;
+        int czeka;
 
         if (A == NULL) continue;
+        czeka = agenda_oczekuje(A);    /* takze ostatnie wywolanie (calls == 0) */
         if (summary != NULL) {
-            if (A->number_of_calls != 0) {
+            if (A->number_of_calls != 0 || czeka) {
                 summary->active++;
                 if (A->rt.alarm != RT_ALARM_OK) summary->alarms++;
             }
@@ -63,9 +55,9 @@ int sys_status_snapshot(struct sys_status_row *rows, int capacity,
         row->calls_left = A->number_of_calls;
         row->alarm = A->rt.alarm;
         row->value = A->rt.value;
-        if (A->number_of_calls == 0) row->state = SYS_STATUS_DISABLED;
-        else if (A->state < 0) row->state = SYS_STATUS_RUNNING;
-        else if (agenda_is_queued(A)) row->state = SYS_STATUS_READY;
+        if (A->state < 0) row->state = SYS_STATUS_RUNNING;
+        else if (czeka) row->state = SYS_STATUS_READY;
+        else if (A->number_of_calls == 0) row->state = SYS_STATUS_DISABLED;
         else row->state = SYS_STATUS_WAITING;
     }
     return count;
