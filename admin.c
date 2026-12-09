@@ -62,7 +62,7 @@ static void adm_wczytaj_info(void)
 {
 	int i, zlecenia = 0;
 	for (i = 1; i <= AgendaMax && i < AG_SIZE; i++)
-		if (SysA[i] != NULL && SysA[i]->number_of_calls != 0) zlecenia++;
+		if (agenda_aktywne(SysA[i])) zlecenia++;
 	AW.n = 0;
 	snprintf(AW.wiersze[AW.n++], ADM_ROW_LEN, "%s", L_ADMIN_SYS_INFO_LINE);
 	snprintf(AW.wiersze[AW.n++], ADM_ROW_LEN, L_ADMIN_INFO_NODE, (int)NODE_NO, Liczba_opcji);
