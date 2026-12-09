@@ -431,6 +431,8 @@ static void test_record_fetch_without_free_report_buffer(void)
     while (n > 0) freeRepDataPtr(zajete[--n]);
     CHECK(getRepDataPtr(&rozmiar) != NULL);
     freeRepDataPtr(NULL);
+}
+
 /* Jedno wywolanie check_services() wykonuje wszystkie gotowe zlecenia
    (wczesniej jedno na wywolanie GET_char, ~20/s - kolejka sie zatykala). */
 static void test_services_run_all_ready_tasks(void)
