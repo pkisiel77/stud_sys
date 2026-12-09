@@ -135,18 +135,27 @@ void chk_time(void)
     }
 }
 
+/* Wolane z GET_char() (co ~50 ms): sprawdza agende po zmianie sekundy i
+   wykonuje wszystkie gotowe zlecenia z kolejki, w kolejnosci wyboru
+   check_queue(). Wybrane zlecenie ma state < 0, wiec nie wraca w tej samej
+   petli; limit Q_SIZE - zabezpieczenie przed modulem, ktory sam
+   dorzuca zlecenia do kolejki. */
 void check_services(void)
 {
     struct agenda* A;
-    struct Service* S;
+    int n;
     chk_time(); /* tam sprawdza sie agende po kazdej sekundzie */
-    A = check_queue();
-    if (A == NULL) return;
-    S = (struct Service*)A->S;
-    if (S->main_modul == NULL) return;
-    w_planiscie++;
-    S->main_modul(A);
-    w_planiscie--;
+    for (n = 0; n < Q_SIZE && (A = check_queue()) != NULL; n++)
+    {
+        if (A->S->main_modul == NULL)
+        {
+            A->state = 0; /* nie ma czego wykonac: zdejmiemy z kolejki */
+            continue;
+        }
+        w_planiscie++;
+        A->S->main_modul(A);
+        w_planiscie--;
+    }
 }
 
 /* Zlecenie wykonane do konca (number_of_calls == 0) znika z agendy, gdy

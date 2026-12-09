@@ -432,6 +432,42 @@ static void test_active_counts_pending_last_call(void)
     CHECK(!agenda_aktywne(NULL));
 }
 
+/* Jedno wywolanie check_services() wykonuje wszystkie gotowe zlecenia
+   (wczesniej jedno na wywolanie GET_char, ~20/s - kolejka sie zatykala). */
+static void test_services_run_all_ready_tasks(void)
+{
+    int i, n = 40;
+
+    reset_scheduler();
+    wywolania = 0;
+    for (i = 0; i < n; i++) CHECK(dodaj_zadanie('p', -1) > 0);
+    check_agenda(1);
+    check_services();
+    CHECK(wywolania == n);
+    for (i = 0; i < Q_SIZE; i++)
+        CHECK(SysQ[i] == NULL || SysQ[i]->state == 0);
+    for (i = 1; i <= n; i++) free_service(SysA[i]);
+}
+
+/* Usluga bez main_modul nie zostaje w kolejce na zawsze jako wykonywana. */
+static void test_service_without_main_leaves_queue(void)
+{
+    static struct Service bez_main = {
+        .name = "bez", .l_rek_max = 1, .kod_uslugi = 991,
+        .str_size = (int)sizeof(struct agenda),
+    };
+    struct agenda task = ready_task(5);
+
+    reset_scheduler();
+    task.S = &bez_main;
+    SysQ[0] = &task;
+    NoServisMax = 0;
+    check_services();
+    CHECK(task.state == 0);
+    CHECK(check_queue() == NULL);
+    CHECK(SysQ[0] == NULL);
+}
+
 int main(void)
 {
     test_max_priority_scans_whole_queue();
@@ -452,6 +488,8 @@ int main(void)
     test_priority_grows_while_waiting();
     test_status_snapshot_follows_queue_state();
     test_active_counts_pending_last_call();
+    test_services_run_all_ready_tasks();
+    test_service_without_main_leaves_queue();
 
     return test_wynik("scheduler");
 }
